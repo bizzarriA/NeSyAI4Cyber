@@ -91,35 +91,35 @@ def UNSW_pipeline(in_dir, out_dir, processed_csv_file):
     logging.info(f"Final output CSV saved at {final}")
     return df_payload
 
-def ACI_pipeline(in_dir, out_dir, processed_csv_file):
+def ACI_pipeline(in_dir, out_dir, processed_csv_file, state=0):
     """Function: Complete CICIDS pipeline to parse PCAPs, combine with flows to label, and produce labeled payload data.
     Input: in_dir: Directory containing the PCAP folders
            out_dir: Directory to output the parsed CSVs
            processed_csv_file: Preprocessed CSV file containing flow information
+           state: 0 -> only combine csv, 1 -> labeling and combine, 2 -> parsing, labeling and combine
     Output: CSV file containing labeled payload information from all packets"""
     out_file = out_dir + "/pcap_file_csv_parser/"
-    if not os.path.exists(in_dir + "/pcap_1.pcap"):
-        if len(glob.glob(out_file + "/pcap_csv_*.csv"))>0:
-            print("Pcap parging already done!")
+    if state >= 2:
+        if not os.path.exists(in_dir + "/pcap_1.pcap"):
+                print("Pcap Files not Found in the current folder. Please enter the correct directory containing the working hours PCAP files.")
+                return
         else:
-            print("Pcap Files not Found in the current folder. Please enter the correct directory containing the working hours PCAP files.")
-            return
-    else:
-        logging.info("Files found. Initiating PCAP Parsing.......")
-        pcap_file_list = glob.glob(in_dir + "/*.pcap")
-        logging.info(f"Expected 3059 files, found {len(pcap_file_list)} files.")
-        os.makedirs(out_file, exist_ok=True)
-        logging.info("Parsing ACI PCAP Files .........")
-        pcap_parser(pcap_file_list, out_file, 1)
-        logging.info("Parsing Completed.......")
+            logging.info("Files found. Initiating PCAP Parsing.......")
+            pcap_file_list = glob.glob(in_dir + "/*.pcap")
+            logging.info(f"Expected 3059 files, found {len(pcap_file_list)} files.")
+            os.makedirs(out_file, exist_ok=True)
+            logging.info("Parsing ACI PCAP Files .........")
+            pcap_parser(pcap_file_list, out_file, 1)
+            logging.info("Parsing Completed.......")
 
     pcap_csv = glob.glob(out_file + "/pcap_csv_*.csv")
     logging.info(f"Expected 3059 files, found {len(pcap_csv)} files.")
     logging.info("Labeling PCAP Files .........")
     output_file = out_dir + "/labelled_pcap_file/"
     os.makedirs(output_file, exist_ok=True)
-    label_ACI(pcap_csv, processed_csv_file, output_file, 1)
-    logging.info("Labeling Completed.")
+    if state >= 1:
+        label_ACI(pcap_csv, processed_csv_file, output_file, 1)
+        logging.info("Labeling Completed.")
 
     logging.info("Combining labelled files.......")
     in_file = glob.glob(output_file + "/labelled_pcap_csv_*.csv")
