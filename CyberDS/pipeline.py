@@ -5,10 +5,10 @@ from sklearn.preprocessing import LabelEncoder
 
 from functions.pipeline import pipeline
 
-out_dir = "../dataset/ACI2023"
+out_dir = "../../dataset/ACI2023"
 Dataset_name = "ACI2023"
-processed_csv_file = "../dataset/merged_data.csv"
-in_dir = '../dataset/ACI_pcap'
+processed_csv_file = "../../dataset/merged_data.csv"
+in_dir = '../../dataPCAP_ACI'
 
 df = pipeline(in_dir, out_dir, Dataset_name, processed_csv_file)
 
@@ -33,8 +33,8 @@ df = pipeline(in_dir, out_dir, Dataset_name, processed_csv_file)
 print(df.attack_cat.value_counts())
 
 
-rus = RandomUnderSampler(random_state=42, sampling_strategy=dict)
-X_res, y_res = rus.fit_resample(df.loc[:, df.columns != "attack_cat"], df.loc[:, "attack_cat"])
+# rus = RandomUnderSampler(random_state=42, sampling_strategy=dict)
+X_res, y_res = df.loc[:, df.columns != "attack_cat"], df.loc[:, "attack_cat"] #rus.fit_resample(df.loc[:, df.columns != "attack_cat"], df.loc[:, "attack_cat"])
 X_res["attack_cat"] = y_res
 df = X_res
 

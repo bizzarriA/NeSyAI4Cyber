@@ -258,7 +258,6 @@ def label_UNSW(pcap_csv, UNSW_csv, output_file, file_num):
         print(combine.protocol_m.value_counts())
         print("************************************************")
 
-        csv_out = output_file + "labelled_pcap_csv_" + str(file_num) + ".csv"
         combine.to_csv(csv_out, index=False)
         file_num += 1
 
@@ -320,10 +319,10 @@ def label_ACI(pcap_csv, ACI_csv, output_file, file_num):
             "Timestamp": "stime",
             "Flow ID": "flow_id",
             "Flow Duration": "duration",
-            "Source IP": "srcip",
-            "Source Port": "sport",
-            "Destination IP": "dstip",
-            "Destination Port": "dsport",
+            "Src IP": "srcip",
+            "Src Port": "sport",
+            "Dst IP": "dstip",
+            "Dst Port": "dsport",
             "Protocol": "protocol_m",
             "Label": "label",
         },
@@ -334,26 +333,31 @@ def label_ACI(pcap_csv, ACI_csv, output_file, file_num):
     df_flow.loc[df_flow.stime.str.count(":") == 1, "offset"] = 60
     df_flow.loc[df_flow.stime.str.count(":") == 2, "offset"] = 1
 
+    # Timestamps are listed 3/7/2017 2:55 AM, with AM/PM indicators, so we need to use %I as hour indicator
+    # Timestamps of ACI2023 netflow .csv is with timezone UTC-4 aka Washington in Daylight time (EDT)
     df_flow["stime"] = df_flow["stime"].apply(
-        lambda x: (datetime.strptime(x + " -0300", "%d/%m/%Y %H:%M %z"))
+        lambda x: (datetime.strptime(x + " -0400", "%d/%m/%Y %I:%M %p %z"))
         if x.count(":") == 1
-        else (datetime.strptime(x + " -0300", "%d/%m/%Y %H:%M:%S %z"))
-    )
+        else (datetime.strptime(x + " -0400", "%d/%m/%Y %I:%M:%S %p %z")))
 
-    # Timestamps are listed 3/7/2017 2:55, without AM/PM indicators, so any time between 1 and 7 AM ADT (4 and 11 AM UTC) are actually PM
-    # Datetime was instantiated with timezone info, so .hour is already in the -0300 timezone
     df_flow["stime"] = df_flow["stime"].apply(
-        lambda x: int((x + timedelta(hours=12)).timestamp()) if (x.hour >= 1) & (x.hour <= 7) else int(x.timestamp())
+        lambda x: int(x.timestamp())
     )
     df_flow = df_flow.sort_values(by="stime")
 
     df_flow["protocol_m"] = df_flow["protocol_m"].astype(str)
-    df_flow["protocol_m"] = df_flow["protocol_m"].apply(lambda x: x.replace("6.0", "tcp"))
-    df_flow["protocol_m"] = df_flow["protocol_m"].apply(lambda x: x.replace("17.0", "udp"))
-    df_flow["protocol_m"] = df_flow["protocol_m"].apply(lambda x: x.replace("0.0", "other"))
-    df_flow["unique_id"] = [str(uuid.uuid4()) for _ in range(len(df))]
+    df_flow["protocol_m"] = df_flow["protocol_m"].apply(lambda x: x.replace("6", "tcp"))
+    df_flow["protocol_m"] = df_flow["protocol_m"].apply(lambda x: x.replace("17", "udp"))
+    df_flow["protocol_m"] = df_flow["protocol_m"].apply(lambda x: x.replace("0", "other"))
+    df_flow["unique_id"] = [str(uuid.uuid4()) for _ in range(len(df_flow))]
     df_flow.rename(columns={"stime": "stime_flow"}, inplace=True)
+    already_did = os.listdir(output_file)
     for pcap_file in pcap_csv:
+        csv_out = "labelled_pcap_csv_" + str(file_num) + ".csv"
+        if csv_out in already_did:
+            file_num +=1
+            continue
+        csv_out = output_file + csv_out
         logging.info("Reading Parsed_Pcap_file_%s ......", file_num)
         df_pcap_csv = pd.read_csv(pcap_file, index_col=0)
 
@@ -370,7 +374,7 @@ def label_ACI(pcap_csv, ACI_csv, output_file, file_num):
             how="left",
             left_on=["srcip", "dstip", "dsport", "sport", "protocol_m"],
             right_on=["dstip", "srcip", "sport", "dsport", "protocol_m"],
-            suffixes=["", "_flow"],
+            suffixes=["", "_flow"]
         )
         combine = pd.concat([combine1, combine2])
         combine.drop_duplicates(inplace=True)
@@ -396,7 +400,7 @@ def label_ACI(pcap_csv, ACI_csv, output_file, file_num):
         print("************************************************")
         sys.stdout.flush()
 
-        csv_out = output_file + "labelled_pcap_csv_" + str(file_num) + ".csv"
+
         combine.to_csv(csv_out, index=False)
         file_num += 1
 

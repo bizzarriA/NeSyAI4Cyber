@@ -97,18 +97,21 @@ def ACI_pipeline(in_dir, out_dir, processed_csv_file):
            out_dir: Directory to output the parsed CSVs
            processed_csv_file: Preprocessed CSV file containing flow information
     Output: CSV file containing labeled payload information from all packets"""
-    if not os.path.exists(in_dir + "/pcap_1.pcap"):
-        print("Pcap Files not Found in the current folder. Please enter the correct directory containing the working hours PCAP files.")
-        return
-
-    logging.info("Files found. Initiating PCAP Parsing.......")
-    pcap_file_list = glob.glob(in_dir + "/*.pcap")
-    logging.info(f"Expected 3059 files, found {len(pcap_file_list)} files.")
     out_file = out_dir + "/pcap_file_csv_parser/"
-    os.makedirs(out_file, exist_ok=True)
-    logging.info("Parsing ACI PCAP Files .........")
-    pcap_parser(pcap_file_list, out_file, 1)
-    logging.info("Parsing Completed.......")
+    if not os.path.exists(in_dir + "/pcap_1.pcap"):
+        if len(glob.glob(out_file + "/pcap_csv_*.csv"))>0:
+            print("Pcap parging already done!")
+        else:
+            print("Pcap Files not Found in the current folder. Please enter the correct directory containing the working hours PCAP files.")
+            return
+    else:
+        logging.info("Files found. Initiating PCAP Parsing.......")
+        pcap_file_list = glob.glob(in_dir + "/*.pcap")
+        logging.info(f"Expected 3059 files, found {len(pcap_file_list)} files.")
+        os.makedirs(out_file, exist_ok=True)
+        logging.info("Parsing ACI PCAP Files .........")
+        pcap_parser(pcap_file_list, out_file, 1)
+        logging.info("Parsing Completed.......")
 
     pcap_csv = glob.glob(out_file + "/pcap_csv_*.csv")
     logging.info(f"Expected 3059 files, found {len(pcap_csv)} files.")
