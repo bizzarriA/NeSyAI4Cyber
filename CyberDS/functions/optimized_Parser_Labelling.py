@@ -480,7 +480,7 @@ def label_CICIDS(pcap_csv, CICIDS_csv, output_file, file_num):
             how="left",
             left_on=["srcip", "dstip", "dsport", "sport", "protocol_m"],
             right_on=["dstip", "srcip", "sport", "dsport", "protocol_m"],
-            suffixes=["", "_flow"],
+            suffixes= tuple["", "_flow"],
         )
         combine = pd.concat([combine1, combine2])
         combine.drop_duplicates(inplace=True)
