@@ -99,7 +99,7 @@ def ACI_pipeline(in_dir, out_dir, processed_csv_file, state=0):
            state: 0 -> only combine csv, 1 -> labeling and combine, 2 -> parsing, labeling and combine
     Output: CSV file containing labeled payload information from all packets"""
     out_file = out_dir + "/pcap_file_csv_parser/"
-    if state >= 2:
+    if state >= 3:
         if not os.path.exists(in_dir + "/pcap_1.pcap"):
                 print("Pcap Files not Found in the current folder. Please enter the correct directory containing the working hours PCAP files.")
                 return
@@ -117,19 +117,22 @@ def ACI_pipeline(in_dir, out_dir, processed_csv_file, state=0):
     logging.info("Labeling PCAP Files .........")
     output_file = out_dir + "/labelled_pcap_file/"
     os.makedirs(output_file, exist_ok=True)
-    if state >= 1:
+    if state >= 2:
         label_ACI(pcap_csv, processed_csv_file, output_file, 1)
         logging.info("Labeling Completed.")
-
-    logging.info("Combining labelled files.......")
-    in_file = glob.glob(output_file + "/labelled_pcap_csv_*.csv")
-    logging.info(f"Expected 3059 files, found {len(in_file)} files.")
-    df_payload = combine_CICIDS(in_file, out_dir)
-
+    if state >= 3:
+        logging.info("Combining labelled files.......")
+        in_file = glob.glob(output_file + "/labelled_pcap_csv_*.csv")
+        logging.info(f"Expected 3059 files, found {len(in_file)} files.")
+        df_payload = combine_CICIDS(in_file, out_dir)
+    else:
+        df_payload = pd.read_csv(out_dir + "/combined_labelled_pcap_csv.csv")
     logging.info("Total Shape of Combined Data Before Processing is: %s", df_payload.shape)
     logging.info("Removing Non-Payload Data Instances (e.g. payload is all zero) .........")
     df_payload.drop(df_payload[df_payload.payload.isnull()].index, inplace=True)
+    df_payload['payload'] = df_payload.payload.astype(str)
     df_payload = df_payload[~df_payload.payload.str.fullmatch("0+")]
+    df_payload = df_payload[~(df_payload.payload.astype(str) == "0.0")]
 
     logging.info("Sorting payloads by stime")
     df_payload.sort_values(by=["stime"], inplace=True, ignore_index=True)

@@ -5,12 +5,13 @@ from sklearn.preprocessing import LabelEncoder
 
 from functions.pipeline import pipeline
 
-out_dir = "../../dataset/ACI2023"
+out_dir = "dataset/ACI2023"
 Dataset_name = "ACI2023"
-processed_csv_file = "../../dataset/merged_data.csv"
-in_dir = '../../dataPCAP_ACI'
+processed_csv_file = "dataset/ACI2023/merged_data.csv"
+in_dir = 'data/PCAP_ACI'
 
-df = pipeline(in_dir, out_dir, Dataset_name, processed_csv_file)
+# df = pipeline(in_dir, out_dir, Dataset_name, processed_csv_file)
+df = pd.read_csv('dataset/ACI2023/CICIDS_final_cleaned_pcap.csv')
 
 # dict = {
 #     "BENIGN": 3328591,
