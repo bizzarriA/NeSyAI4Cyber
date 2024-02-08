@@ -94,7 +94,7 @@ def main():
                             num_class=arg.k,
                             low_mem=arg.low,
                             label_name=arg.label_name)
-    elif 'ACI2023' in arg.name:
+    elif 'ACI' in arg.name:
         print("only for test:")
         csv_path = arg.ds + 'zero_day_dataset.csv'
         OOD_ds = load_cyber(csv_path, arg.bs,
@@ -116,8 +116,10 @@ def main():
         tr_ds, test_ds = load_MNIST(arg.bs, arg.worker)
         val_ds = None
         OOD_ds = None
+        print("Coming soon...")
+        return
     else:
-        print("[ERROR] - --name must contain MNIST - CICIDS2017 - ACI2023 - UNSW.")
+        print("[ERROR] - --name must contain MNIST or CICIDS2017 or ACI or UNSW.")
         return
     if not arg.no_train:
         train_DEC(arg, tr_ds, val_ds, device, output_dir)
