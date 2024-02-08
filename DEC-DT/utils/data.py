@@ -9,7 +9,7 @@ import pandas as pd
 
 
 class PayloadDataset(Dataset):
-    def __init__(self, csv_path, batch_size=64, num_class=2, label_name='Benign', transform=None, nrows=None):
+    def __init__(self, csv_path, batch_size=64, num_class=2, label_name='Benign', transform=None, nrows=500):
         self.csv = filter_columns(pd.read_csv(csv_path, nrows=nrows))
         self.batch_size = batch_size
         self.num_class = num_class

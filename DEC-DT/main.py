@@ -28,10 +28,11 @@ def get_arg():
     arg.add_argument('--save_dir', default='results/', help='location where model and assets will be saved')
     arg.add_argument('--worker', default=4, type=int, help='num of workers')
     arg.add_argument('--seed', type=int, default=42, help='torch random seed')
-    arg.add_argument('--ds', type=str, default='../dataset/CICIDS2017/', help='directory dataset')
+    arg.add_argument('--ds', type=str, default='../../dataset/CICIDS2017/', help='directory dataset')
     arg.add_argument('--low', type=bool, default=False, help='If you have low memory set True, DS will load in chunk')
     arg.add_argument('--input_dim', type=int, default=1500, help='input dim (default is 1500)')
     arg.add_argument('--label_name', type=str, default='Benign', help='If your benign class name is different from Benign')
+    arg.add_argument('--no_train', action='store_true')
     arg = arg.parse_args()
     return arg
 
@@ -93,16 +94,35 @@ def main():
                             num_class=arg.k,
                             low_mem=arg.low,
                             label_name=arg.label_name)
+    elif 'ACI2023' in arg.name:
+        print("only for test:")
+        csv_path = arg.ds + 'zero_day_dataset.csv'
+        OOD_ds = load_cyber(csv_path, arg.bs,
+                            num_worker=arg.worker,
+                            num_class=arg.k,
+                            low_mem=arg.low,
+                            label_name=arg.label_name)
+        test_ds = None
+    elif 'UNSW' in arg.name:
+        print("only for test:")
+        csv_path = arg.ds + 'Payload_data_UNSW.csv'
+        OOD_ds = load_cyber(csv_path, arg.bs,
+                            num_worker=arg.worker,
+                            num_class=arg.k,
+                            low_mem=arg.low,
+                            label_name=arg.label_name)
+        test_ds = None
     elif 'MNIST' in arg.name:
         tr_ds, test_ds = load_MNIST(arg.bs, arg.worker)
         val_ds = None
         OOD_ds = None
     else:
-        print("[ERROR] - --name must contain MNIST or CICIDS2017.")
+        print("[ERROR] - --name must contain MNIST - CICIDS2017 - ACI2023 - UNSW.")
         return
+    if not arg.no_train:
+        train_DEC(arg, tr_ds, val_ds, device, output_dir)
 
-    train_DEC(arg, tr_ds, val_ds, device, output_dir)
-    eval_DEC(arg, test_ds, OOD_ds, output_dir)
+    eval_DEC(arg, OOD_ds, output_dir, test_ds=test_ds)
 
 
 if __name__ == '__main__':

@@ -10,7 +10,7 @@ import matplotlib
 
 matplotlib.rcParams.update({'font.size': 16})
 
-def eval_DEC(arg, test_ds, OOD_ds, out_dir):
+def eval_DEC(arg, OOD_ds, out_dir, test_ds=None):
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
     print(f"{arg.name} test OOD ad IID")
@@ -20,18 +20,19 @@ def eval_DEC(arg, test_ds, OOD_ds, out_dir):
     dec = torch.load(f'{out_dir}/DEC.pt', device)
     print('Evaluate ...')
     print('*' * 50)
-    feature, y, ood_id = [], [], []
+    feature, y, ood_id, pred = [], [], [], []
     dec.eval()
     with torch.no_grad():
-        for batch in test_ds:
-            data, label = batch
-            data = data.to(device)
-            x = dec.encoder(data)
-            feature.append(x)
-            ood_id.append(torch.full(label.shape, 1))
-            y.append(label)
-        feature_tmp, y_tmp = torch.cat(feature).to(device), torch.cat(y)
-        pred = dec.cluster(feature_tmp).max(1)[1].cpu().numpy()
+        if test_ds is not None:
+            for batch in test_ds:
+                data, label = batch
+                data = data.to(device)
+                x = dec.encoder(data)
+                feature.append(x)
+                ood_id.append(torch.full(label.shape, 1))
+                y.append(label)
+            feature_tmp, y_tmp = torch.cat(feature).to(device), torch.cat(y)
+            pred = dec.cluster(feature_tmp).max(1)[1].cpu().numpy()
         pred_total = pred
         for batch in OOD_ds:
             data, label = batch
@@ -51,7 +52,7 @@ def eval_DEC(arg, test_ds, OOD_ds, out_dir):
         df['pred'] = pred
         df['OOD'] = ood_id.cpu().numpy()
 
-        df.to_csv(out_dir + 'result_DEC.csv', index=False)
+        df.to_csv(out_dir + '/result_DEC.csv', index=False)
 
 
 def show_DT_result(model, X_test, y_test, name):
