@@ -10,24 +10,8 @@ Dataset_name = "ACI2023"
 processed_csv_file = "dataset/ACI2023/merged_data.csv"
 in_dir = 'data/PCAP_ACI'
 
-# df = pipeline(in_dir, out_dir, Dataset_name, processed_csv_file)
-df = pd.read_csv('dataset/ACI2023/CICIDS_final_cleaned_pcap.csv')
-
-# dict: = {
-#     "Benign": 2130216,
-#     "Port Scan": 576792,
-#     "Dictionary Attack": 365645,
-#     "ARP Spoofing": 292903,
-#     "Ping Sweep": 265563,
-#     "SYN Flood": 211068,
-#     "DNS Flood": 167488,
-#     "Slowloris": 87643,
-#     "OS Scan": 62332,
-#     "ICMP Flood": 42636,
-#     "UDP Flood": 37866,
-#     "Vulnerability Scan": 14571,
-#     "Host Discovery": 5709,
-# }
+df = pipeline(in_dir, out_dir, Dataset_name, processed_csv_file)
+# df = pd.read_csv('dataset/ACI2023/CICIDS_final_cleaned_pcap.csv')
 
 print(df.attack_cat.value_counts())
 
