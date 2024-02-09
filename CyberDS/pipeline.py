@@ -13,32 +13,29 @@ in_dir = 'data/PCAP_ACI'
 # df = pipeline(in_dir, out_dir, Dataset_name, processed_csv_file)
 df = pd.read_csv('dataset/ACI2023/CICIDS_final_cleaned_pcap.csv')
 
-# dict = {
-#     "BENIGN": 3328591,
-#     "DoS Hulk": 2219061,
-#     "DDoS": 618544,
-#     "SSH-Patator": 181147,
-#     "FTP-Patator": 110636,
-#     "Infiltration": 41725,
-#     "Heartbleed": 41283,
-#     "DoS GoldenEye": 34293,
-#     "Web Attack – Brute Force": 28920,
-#     "DoS slowloris": 20877,
-#     "DoS Slowhttptest": 9778,
-#     "Web Attack – XSS": 6767,
-#     "Bot": 5143,
-#     "PortScan": 946,
-#     "Web Attack – Sql Injection": 45,
+# dict: = {
+#     "Benign": 2130216,
+#     "Port Scan": 576792,
+#     "Dictionary Attack": 365645,
+#     "ARP Spoofing": 292903,
+#     "Ping Sweep": 265563,
+#     "SYN Flood": 211068,
+#     "DNS Flood": 167488,
+#     "Slowloris": 87643,
+#     "OS Scan": 62332,
+#     "ICMP Flood": 42636,
+#     "UDP Flood": 37866,
+#     "Vulnerability Scan": 14571,
+#     "Host Discovery": 5709,
 # }
 
 print(df.attack_cat.value_counts())
 
 
 # rus = RandomUnderSampler(random_state=42, sampling_strategy=dict)
-X_res, y_res = df.loc[:, df.columns != "attack_cat"], df.loc[:, "attack_cat"] #rus.fit_resample(df.loc[:, df.columns != "attack_cat"], df.loc[:, "attack_cat"])
-X_res["attack_cat"] = y_res
+X_res, y_res = df.loc[:, df.columns != "attack_cat"], df.loc[:, "attack_cat"] # rus.fit_resample(df.loc[:, df.columns != "label"], df.loc[:, "label"]) # df.loc[:, df.columns != "attack_cat"], df.loc[:, "attack_cat"]
+X_res["label"] = y_res
 df = X_res
-
 del X_res, y_res
 
 print(df.attack_cat.value_counts())
