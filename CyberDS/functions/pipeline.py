@@ -139,6 +139,7 @@ def ACI_pipeline(in_dir, out_dir, processed_csv_file, state=0):
     df_payload.sttl = df_payload.sttl.astype("int32")
     df_payload.dsport = df_payload.dsport.astype("int32")
     df_payload.sport = df_payload.sport.astype("int32")
+    #df4.payload.astype(str)
     df_payload.total_len = df_payload.total_len.astype("int32")
     logging.info("Total Shape of Combined Data After Processing is: %s", df_payload.shape)
 

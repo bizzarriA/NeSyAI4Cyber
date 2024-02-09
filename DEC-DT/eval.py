@@ -1,0 +1,166 @@
+import torch
+import pandas as pd
+import numpy as np
+
+from sklearn.metrics import accuracy_score, f1_score, ConfusionMatrixDisplay, confusion_matrix
+from sklearn.tree import _tree
+
+import matplotlib.pyplot as plt
+import matplotlib
+
+matplotlib.rcParams.update({'font.size': 16})
+
+def eval_DEC(arg, OOD_ds, out_dir, test_ds=None):
+    device = 'cuda' if torch.cuda.is_available() else 'cpu'
+
+    print(f"{arg.name} test OOD ad IID")
+    print()
+    print('*' * 50)
+    print('load the best DEC ...')
+    dec = torch.load(f'{out_dir}/DEC.pt', device)
+    print('Evaluate ...')
+    print('*' * 50)
+    feature, y, ood_id, pred = [], [], [], []
+    dec.eval()
+    with torch.no_grad():
+        if test_ds is not None:
+            for batch in test_ds:
+                data, label = batch
+                data = data.to(device)
+                x = dec.encoder(data)
+                feature.append(x)
+                ood_id.append(torch.full(label.shape, 1))
+                y.append(label)
+            feature_tmp, y_tmp = torch.cat(feature).to(device), torch.cat(y)
+            pred = dec.cluster(feature_tmp).max(1)[1].cpu().numpy()
+        pred_total = pred
+        for batch in OOD_ds:
+            data, label = batch
+            data = data.to(device)
+            x = dec.encoder(data)
+            feature.append(x)
+            ood_id.append(torch.full(label.shape, 1))
+            y.append(label)
+
+        feature, y, ood_id = torch.cat(feature).to(device), torch.cat(y), torch.cat(ood_id)
+        pred = dec.cluster(feature).max(1)[1].cpu().numpy()
+        np.concatenate([pred_total, pred], axis=0)
+        print('save csv ...')
+        feature_names = [f"f_{i}" for i in range(feature.shape[1])]
+        df = pd.DataFrame(feature.cpu().numpy(), columns=feature_names)
+        df['real_label'] = y.cpu().numpy()
+        df['pred'] = pred
+        df['OOD'] = ood_id.cpu().numpy()
+
+        df.to_csv(out_dir + '/result_DEC.csv', index=False)
+
+
+def show_DT_result(model, X_test, y_test, name):
+    ood_predictions = model.estimators_[1].predict(X_test)  # Ottieni le predizioni OOD
+    ood_real = y_test['OOD']
+    print("Accuracy detection OOD vs IID: ", accuracy_score(ood_real, ood_predictions))
+    print("F1-score detection OOD vs IID: ", f1_score(ood_real, ood_predictions))
+    cm = confusion_matrix(ood_real, ood_predictions)
+    disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+    disp.plot()
+    plt.savefig(f"{name}_OOD_IID.png")
+
+    ood_indices = np.where(ood_predictions == 1)[0]
+    id_indices = np.where(ood_predictions == 0)[0]
+
+    y_pred = model.estimators_[0].predict(X_test)
+    y_real = y_test['real_label']
+    accuracy_all = accuracy_score(y_real, y_pred)
+    print(f'Accuracy on all examples: {accuracy_all}')
+    f1_all = f1_score(y_real, y_pred)
+    print(f'F1-score on all examples: {f1_all}')
+    cm = confusion_matrix(y_real, y_pred)
+    disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+    disp.plot()
+    plt.savefig(f"{name}_all.png")
+
+    df_ood = X_test.iloc[ood_indices]
+    if len(df_ood) > 0:
+        y_real_ood = y_test.iloc[ood_indices].real_label
+        y_pred_ood = model.estimators_[0].predict(df_ood)
+        accuracy_ood = accuracy_score(y_real_ood, y_pred_ood)
+        print(f'Accuracy on OOD examples: {accuracy_ood}')
+        f1_ood = f1_score(y_real_ood, y_pred_ood)
+        print(f'F1-score on OOD examples: {f1_ood}')
+        cm = confusion_matrix(y_real_ood, y_pred_ood)
+        disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+        disp.plot()
+        plt.savefig(f"{name}_OOD.png")
+    df_id = X_test.iloc[id_indices]
+    if len(df_id) > 0:
+        y_real_id = y_test.iloc[id_indices].real_label
+        y_pred_id = model.estimators_[0].predict(df_id)
+        accuracy_id = accuracy_score(y_real_id, y_pred_id)
+        print(f'Accuracy on ID examples: {accuracy_id}')
+        f1_id = f1_score(y_real_id, y_pred_id)
+        print(f'F1-score on ID examples: {f1_id}')
+        cm = confusion_matrix(y_real_id, y_pred_id)
+        disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+        disp.plot()
+        plt.savefig(f"{name}_IID.png")
+
+
+def get_rule(tree, feature_names, class_names, n_sample=1000):
+    tree_ = tree  # .tree_
+    feature_name = [
+        feature_names[i] if i != _tree.TREE_UNDEFINED else "undefined!"
+        for i in tree_.feature
+    ]
+
+    paths = []
+    path = []
+
+    def recurse(node, path, paths):
+
+        if tree_.feature[node] != _tree.TREE_UNDEFINED:
+            name = feature_name[node]
+            threshold = tree_.threshold[node]
+            p1, p2 = list(path), list(path)
+            p1 += [f"({name} <= {np.round(threshold, 3)})"]
+            recurse(tree_.children_left[node], p1, paths)
+            p2 += [f"({name} > {np.round(threshold, 3)})"]
+            recurse(tree_.children_right[node], p2, paths)
+        else:
+            path += [(tree_.value[node], tree_.n_node_samples[node])]
+            paths += [path]
+
+    recurse(0, path, paths)
+
+    # sort by samples count
+    samples_count = [p[-1][1] for p in paths]
+    ii = list(np.argsort(samples_count))
+    paths = [paths[i] for i in reversed(ii)]
+
+    rules = []
+    for path in paths:
+        if path[-1][1] > n_sample:
+            rule = "if "
+            for p in path[:-1]:
+                if rule != "if ":
+                    rule += " and "
+                rule += str(p)
+            rule += " then "
+            if class_names is None:
+                rule += "response: " + str(np.round(path[-1][0][0][0], 3))
+            else:
+                classes = path[-1][0][0]
+                l = np.argmax(classes)
+                rule += f"class: {class_names[l]} (proba: {np.round(100.0 * classes[l] / np.sum(classes), 2)}%)"
+            rule += f" | based on {path[-1][1]:,} samples"
+            rules += [rule]
+
+    print("*" * 50)
+    print(f"RULE for {class_names}:\n")
+    for r in rules:
+        print(r)
+    print("*" * 50)
+
+    return rules
+
+
+
