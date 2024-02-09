@@ -25,7 +25,8 @@ def accuracy(model, ds, device, OOD_ds=None):
                 pred_cluster.append(q.max(1)[1].cpu())
 
     confusion_m = confusion_matrix(torch.cat(truth).numpy(), torch.cat(pred_cluster).numpy())
-    acc_cluster = (confusion_m[0, 0] + confusion_m[1, 1]) / confusion_m.sum()
+    _, col_idx = linear_sum_assignment(confusion_m, maximize=True)
+    acc = np.trace(confusion_m[:, col_idx]) / confusion_m.sum()
 
-    return acc_cluster
+    return acc
 

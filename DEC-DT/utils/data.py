@@ -2,7 +2,7 @@ import torch
 from torch import nn
 from torchvision import transforms as T
 from torchvision.datasets import MNIST
-from torch.utils.data import Dataset, IterableDataset, DataLoader
+from torch.utils.data import Dataset, IterableDataset, DataLoader, random_split, Subset
 
 import numpy as np
 import pandas as pd
@@ -85,10 +85,16 @@ def load_MNIST(batch_size, num_worker):
     t = T.Compose([T.ToTensor(),
                    nn.Flatten(0)])
 
+    IID = [0, 1, 2, 3, 4, 5, 6]
+
     tr_ds = MNIST('mnist', True, t, download=True)
-    tr_ds = [(x, torch.tensor(y)) for x, y in tr_ds]
+    tr_ds = Subset(tr_ds, [i for i, (_, label) in enumerate(tr_ds) if label in IID])
+    train_size = int(len(tr_ds)*0.8)
+    val_size = len(tr_ds) - train_size
+    tr_ds, val_ds = random_split(tr_ds, [train_size, val_size])
     test_ds = MNIST('mnist', False, t, download=True)
-    test_ds = [(x, torch.tensor(y)) for x, y in test_ds]
+    test_ds = Subset(test_ds, [i for i, (_, label) in enumerate(test_ds)])
+    OOD_ds = Subset(test_ds, [i for i, (_, label) in enumerate(test_ds) if label not in IID])
 
     tr_ds = DataLoader(tr_ds,
                        batch_size,
@@ -102,4 +108,16 @@ def load_MNIST(batch_size, num_worker):
                          num_workers=num_worker,
                          pin_memory=True)
 
-    return tr_ds, test_ds
+    val_ds = DataLoader(val_ds,
+                         batch_size,
+                         shuffle=False,
+                         num_workers=num_worker,
+                         pin_memory=True)
+
+    OOD_ds = DataLoader(OOD_ds,
+                         batch_size,
+                         shuffle=False,
+                         num_workers=num_worker,
+                         pin_memory=True)
+
+    return tr_ds, val_ds, test_ds, OOD_ds

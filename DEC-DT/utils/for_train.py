@@ -127,7 +127,7 @@ def train(model, opt, ds, device, epochs, save_dir):
             opt.step()
             closs += loss_cls * y.numel()
             kloss += loss_kld * y.numel()
-            clusterloss += loss_cluster * 10 * y.numel()
+            clusterloss += loss_cluster * 1 * y.numel()
             print(f'{i}/{n_batch}', end='\r')
 
         loss = closs + kloss + clusterloss

@@ -22,9 +22,9 @@ def get_arg():
     arg = argparse.ArgumentParser()
     arg.add_argument('--name', required=True, type=str, help='Name of experiments')
     arg.add_argument('--bs', default=256, type=int, help='batch size')
-    arg.add_argument('--pre_epoch', default=0, type=int, help='epochs for train Autoencoder')
-    arg.add_argument('--epoch', type=int, default=200, help='epochs for train DEC')
-    arg.add_argument('--k', type=int, default=2, help='num of clusters')
+    arg.add_argument('--pre_epoch', default=2, type=int, help='epochs for train Autoencoder')
+    arg.add_argument('--epoch', type=int, default=3, help='epochs for train DEC')
+    arg.add_argument('-k', type=int, default=7, help='num of clusters')
     arg.add_argument('--save_dir', default='results/', help='location where model and assets will be saved')
     arg.add_argument('--worker', default=4, type=int, help='num of workers')
     arg.add_argument('--seed', type=int, default=42, help='torch random seed')
@@ -113,11 +113,7 @@ def main():
                             label_name=arg.label_name)
         test_ds = None
     elif 'MNIST' in arg.name:
-        tr_ds, test_ds = load_MNIST(arg.bs, arg.worker)
-        val_ds = None
-        OOD_ds = None
-        print("Coming soon...")
-        return
+        tr_ds, val_ds, test_ds, OOD_ds = load_MNIST(arg.bs, arg.worker)
     else:
         print("[ERROR] - --name must contain MNIST or CICIDS2017 or ACI or UNSW.")
         return
