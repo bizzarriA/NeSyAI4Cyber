@@ -9,18 +9,9 @@ Here we have payload-byte tools code modify to adapt also to ACI2023 dataset and
 the same for both in payload and netflow .csv
 
 ### DEC-DT
-Code for Deep Embedded Cluster + Decision Tree system. 
-run main.py to train DEC part. 
+Supervised Deep Embedding for Clustering with Decision Tree classifyer (DEC-DT)
 
-    python main.py --name CICIDS2017 --bs 256 --pre_epoch 100 --epoch 300 --ds ../../dataset/CICIDS2017/
+This project use [DEC](https://arxiv.org/abs/1511.06335) on input image (or payload-byte) and extract k cluster with 
+n-dimension, and finally apply Decision Tree over this n-features to classify samples and detect OOD samples.
 
-if you want to create DEC output file (input for DT part) with new dataset. Basically you want to apply DEC on new 
-dataset without training. Copy model in your experiments results directory (results/name/)
-and Run main.py with --no_train
-
-    python main.py --name test_UNSW --ds ../../dataset/UNSW15/ --no_train
-
-run DT_cyber.py to train and test DT part.
-            
-    python DT_cyber.py --name CICIDS2017
 
