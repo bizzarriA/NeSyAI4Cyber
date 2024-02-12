@@ -46,10 +46,10 @@ if arg.rules:
     model = multioutput_tree_model.estimators_[1].tree_
     get_rule(model, feature_name, ['ID', 'OOD'], n_sample=1000)
 
-search_list = ['MNIST', 'faschion', 'cifar10', 'roman']
-benchmark = any(substring in arg.name for substring in search_list)
+search_list = ['MNIST', 'faschion', 'cifar10', 'roman', 'ACI', 'UNSW', 'CICIDS2023']
+std = any(substring in arg.name for substring in search_list)
 
-if benchmark:
+if std:
     print("*" * 50)
     print(f"Results {arg.name}:")
     print("*" * 50)
