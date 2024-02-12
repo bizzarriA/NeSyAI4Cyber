@@ -46,9 +46,12 @@ if arg.rules:
     model = multioutput_tree_model.estimators_[1].tree_
     get_rule(model, feature_name, ['ID', 'OOD'], n_sample=1000)
 
-if "MNIST" in arg.name:
+search_list = ['MNIST', 'faschion', 'cifar10', 'roman']
+benchmark = any(substring in arg.name for substring in search_list)
+
+if benchmark:
     print("*" * 50)
-    print("Results MNIST:")
+    print(f"Results {arg.name}:")
     print("*" * 50)
     show_DT_result(multioutput_tree_model, X_test, y_test, name=exp_dir + "/MNIST")
     print("*" * 50)

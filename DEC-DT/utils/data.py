@@ -1,7 +1,7 @@
 import torch
 from torch import nn
 from torchvision import transforms as T
-from torchvision.datasets import MNIST
+from torchvision import datasets
 from torch.utils.data import Dataset, IterableDataset, DataLoader, random_split, Subset
 
 import numpy as np
@@ -81,43 +81,50 @@ def load_cyber(csv_path, batch_size, num_worker=4, num_class=2, low_mem=True, la
     return ds
 
 
-def load_MNIST(batch_size, num_worker):
-    t = T.Compose([T.ToTensor(),
-                   nn.Flatten(0)])
+def load_benchmark(dim, batch_size, num_worker, path_train, path_test, path_OOD, path_val=None):
+    t = T.Compose([
+        T.Resize((dim, dim)),
+        T.Grayscale(),
+        T.ToTensor(),
+        nn.Flatten(0),
+    ])
 
-    IID = [0, 1, 2, 3, 4, 5, 6]
-
-    tr_ds = MNIST('mnist', True, t, download=True)
-    tr_ds = Subset(tr_ds, [i for i, (_, label) in enumerate(tr_ds) if label in IID])
-    train_size = int(len(tr_ds)*0.8)
-    val_size = len(tr_ds) - train_size
-    tr_ds, val_ds = random_split(tr_ds, [train_size, val_size])
-    test_ds = MNIST('mnist', False, t, download=True)
-    test_ds = Subset(test_ds, [i for i, (_, label) in enumerate(test_ds)])
-    OOD_ds = Subset(test_ds, [i for i, (_, label) in enumerate(test_ds) if label not in IID])
+    tr_ds = datasets.ImageFolder(root=path_train, transform=t)
+    if path_val:
+        val_ds = datasets.ImageFolder(root=path_val, transform=t)
+    else:
+        train_size = int(0.8 * len(tr_ds))
+        val_size = len(tr_ds) - train_size
+        tr_ds, val_ds = random_split(tr_ds, [train_size, val_size])
+    test_ds = datasets.ImageFolder(root=path_test, transform=t)
+    OOD_ds = datasets.ImageFolder(root=path_OOD, transform=t)
 
     tr_ds = DataLoader(tr_ds,
                        batch_size,
                        shuffle=True,
                        num_workers=num_worker,
-                       pin_memory=True)
+                       pin_memory=True,
+                       drop_last=True)
 
     test_ds = DataLoader(test_ds,
                          batch_size,
                          shuffle=False,
                          num_workers=num_worker,
-                         pin_memory=True)
+                         pin_memory=True,
+                         drop_last=True)
 
     val_ds = DataLoader(val_ds,
-                         batch_size,
-                         shuffle=False,
-                         num_workers=num_worker,
-                         pin_memory=True)
+                        batch_size,
+                        shuffle=False,
+                        num_workers=num_worker,
+                        pin_memory=True,
+                        drop_last=True)
 
     OOD_ds = DataLoader(OOD_ds,
-                         batch_size,
-                         shuffle=False,
-                         num_workers=num_worker,
-                         pin_memory=True)
+                        batch_size,
+                        shuffle=False,
+                        num_workers=num_worker,
+                        pin_memory=True,
+                        drop_last=True)
 
     return tr_ds, val_ds, test_ds, OOD_ds

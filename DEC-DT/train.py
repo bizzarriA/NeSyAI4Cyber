@@ -1,12 +1,10 @@
 import os
 from time import time
-import numpy as np
-import random
 
 import torch
 from torch.optim import SGD, AdamW
 
-from utils import (load_cyber, load_MNIST, set_data_plot, plot,
+from utils import (set_data_plot, plot,
                    AutoEncoder, DEC,
                    pretrain, train, get_initial_center,
                    accuracy)

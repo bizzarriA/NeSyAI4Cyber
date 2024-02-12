@@ -1,4 +1,5 @@
 import warnings
+from math import sqrt
 
 warnings.filterwarnings("ignore")
 import argparse
@@ -11,8 +12,11 @@ import numpy as np
 import random
 
 import torch
+from torch.utils.data import random_split
+from torchvision import datasets
 
-from utils import load_cyber, load_MNIST
+
+from utils import load_cyber, load_benchmark
 
 from train import train_DEC
 from eval import eval_DEC
@@ -22,8 +26,8 @@ def get_arg():
     arg = argparse.ArgumentParser()
     arg.add_argument('--name', required=True, type=str, help='Name of experiments')
     arg.add_argument('--bs', default=256, type=int, help='batch size')
-    arg.add_argument('--pre_epoch', default=2, type=int, help='epochs for train Autoencoder')
-    arg.add_argument('--epoch', type=int, default=3, help='epochs for train DEC')
+    arg.add_argument('--pre_epoch', default=100, type=int, help='epochs for train Autoencoder')
+    arg.add_argument('--epoch', type=int, default=200, help='epochs for train DEC')
     arg.add_argument('-k', type=int, default=7, help='num of clusters')
     arg.add_argument('--save_dir', default='results/', help='location where model and assets will be saved')
     arg.add_argument('--worker', default=4, type=int, help='num of workers')
@@ -113,9 +117,48 @@ def main():
                             label_name=arg.label_name)
         test_ds = None
     elif 'MNIST' in arg.name:
-        tr_ds, val_ds, test_ds, OOD_ds = load_MNIST(arg.bs, arg.worker)
+        ID_PATH = "../../dataset/data/mnist_png/"
+        OOD_PATH = "../../dataset/data/andrew-ng-dcai-comp-2021-data/"
+        tr_ds, val_ds, test_ds, OOD_ds = load_benchmark(28,
+                                                        arg.bs,
+                                                        arg.worker,
+                                                        ID_PATH + 'train/',
+                                                        ID_PATH + 'test/',
+                                                        OOD_PATH + 'train/',
+                                                        )
+    elif 'cifar10' in arg.name:
+        ID_PATH = "../../dataset/data/cifar10png/"
+        OOD_PATH = "../../dataset/data/cifar100png/"
+        tr_ds, val_ds, test_ds, OOD_ds = load_benchmark(32,
+                                                        arg.bs,
+                                                        arg.worker,
+                                                        ID_PATH+'train/',
+                                                        ID_PATH+'test/',
+                                                        OOD_PATH+'train/',
+                                                        )
+    elif 'roman' in arg.name:
+        OOD_PATH = "../../dataset/data/mnist_png/"
+        ID_PATH = "../../dataset/data/andrew-ng-dcai-comp-2021-data/"
+
+        tr_ds, val_ds, test_ds, OOD_ds = load_benchmark(28,
+                                                        arg.bs,
+                                                        arg.worker,
+                                                        ID_PATH + 'train/',
+                                                        ID_PATH + 'test/',
+                                                        OOD_PATH + 'train/',
+                                                        path_val=ID_PATH+'val/')
+    elif 'fashion' in arg.name:
+        OOD_PATH = "../../dataset/data/mnist_png/"
+        ID_PATH = "../../dataset/data/fashion_mnist_png/"
+        tr_ds, val_ds, test_ds, OOD_ds = load_benchmark(28,
+                                                        arg.bs,
+                                                        arg.worker,
+                                                        ID_PATH + 'train/',
+                                                        ID_PATH + 'test/',
+                                                        OOD_PATH + 'train/',
+                                                        )
     else:
-        print("[ERROR] - --name must contain MNIST or CICIDS2017 or ACI or UNSW.")
+        print("[ERROR] - for valid --name see readme.")
         return
     if not arg.no_train:
         train_DEC(arg, tr_ds, val_ds, device, output_dir)

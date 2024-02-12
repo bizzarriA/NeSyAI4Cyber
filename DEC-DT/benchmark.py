@@ -11,11 +11,11 @@ pd.set_option('display.max_colwidth', None)
 
 # path to data
 # data on M.2 SSD for fast read when training models
-CIFAR_10_DATA_PATH = "../../dataset/cifar10png/"
-CIFAR_100_DATA_PATH = "../../dataset/cifar100png/"
-DCAI_DATA_PATH = "../../dataset/andrew-ng-dcai-comp-2021-data/"
-MNIST_DATA_PATH = "../../dataset/mnist_png/"
-FASHION_MNIST_DATA_PATH = "../../dataset/fashion_mnist_png/"
+CIFAR_10_DATA_PATH = "../../dataset/data/cifar10png/"
+CIFAR_100_DATA_PATH = "../../dataset/data/cifar100png/"
+DCAI_DATA_PATH = "../../dataset/data/andrew-ng-dcai-comp-2021-data/"
+MNIST_DATA_PATH = "../../dataset/data/mnist_png/"
+FASHION_MNIST_DATA_PATH = "../../dataset/data/fashion_mnist_png/"
 
 # read data from root folder
 cifar_10_train_dataset, _, cifar_10_test_dataset = ImageDataset.from_folders(root=CIFAR_10_DATA_PATH)

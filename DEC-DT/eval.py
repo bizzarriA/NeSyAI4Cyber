@@ -34,13 +34,24 @@ def eval_DEC(arg, OOD_ds, out_dir, test_ds=None):
             feature_tmp, y_tmp = torch.cat(feature).to(device), torch.cat(y)
             pred = dec.cluster(feature_tmp).max(1)[1].cpu().numpy()
         pred_total = pred
-        for batch in OOD_ds:
-            data, label = batch
-            data = data.to(device)
-            x = dec.encoder(data)
-            feature.append(x)
-            ood_id.append(torch.full(label.shape, 1))
-            y.append(label)
+        # for batch in OOD_ds:
+        print(f"Number of batches in OOD_ds: {len(OOD_ds)}")
+        print(f"Batch size: {OOD_ds.batch_size}")
+        print(f"Drop last: {OOD_ds.drop_last}")
+
+        for batch_idx, batch in enumerate(OOD_ds):
+            try:
+                data, label = batch
+                data = data.to(device)
+                x = dec.encoder(data)
+                feature.append(x)
+                ood_id.append(torch.full(label.shape, 1))
+                y.append(label)
+            except RuntimeError as e:
+                print(f"Error in batch {batch_idx}: {e}")
+                for tensor in batch:
+                    print(tensor)
+
 
         feature, y, ood_id = torch.cat(feature).to(device), torch.cat(y), torch.cat(ood_id)
         pred = dec.cluster(feature).max(1)[1].cpu().numpy()
