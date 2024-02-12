@@ -75,48 +75,50 @@ def show_DT_result(model, X_test, y_test, name):
     disp = ConfusionMatrixDisplay(confusion_matrix=cm)
     disp.plot()
     plt.savefig(f"{name}_OOD_IID.png")
+    not_classify_list = ['MNIST', 'faschion', 'cifar10', 'roman']
+    classify_accuracy = all(substring not in name for substring in not_classify_list)
+    if classify_accuracy:
+        ood_indices = np.where(ood_predictions == 1)[0]
+        id_indices = np.where(ood_predictions == 0)[0]
 
-    ood_indices = np.where(ood_predictions == 1)[0]
-    id_indices = np.where(ood_predictions == 0)[0]
-
-    y_pred = model.estimators_[0].predict(X_test)
-    y_real = y_test['real_label']
-    accuracy_all = accuracy_score(y_real, y_pred)
-    print(f'Accuracy on all examples: {accuracy_all}')
-    if max(y_real) == 1:
-        f1_all = f1_score(y_real, y_pred)
-        print(f'F1-score on all examples: {f1_all}')
-    cm = confusion_matrix(y_real, y_pred)
-    disp = ConfusionMatrixDisplay(confusion_matrix=cm)
-    disp.plot()
-    plt.savefig(f"{name}_all.png")
-
-    df_ood = X_test.iloc[ood_indices]
-    if len(df_ood) > 0:
-        y_real_ood = y_test.iloc[ood_indices].real_label
-        y_pred_ood = model.estimators_[0].predict(df_ood)
-        accuracy_ood = accuracy_score(y_real_ood, y_pred_ood)
-        print(f'Accuracy on OOD examples: {accuracy_ood}')
+        y_pred = model.estimators_[0].predict(X_test)
+        y_real = y_test['real_label']
+        accuracy_all = accuracy_score(y_real, y_pred)
+        print(f'Accuracy on all examples: {accuracy_all}')
         if max(y_real) == 1:
-            f1_ood = f1_score(y_real_ood, y_pred_ood)
-            print(f'F1-score on OOD examples: {f1_ood}')
-        cm = confusion_matrix(y_real_ood, y_pred_ood)
+            f1_all = f1_score(y_real, y_pred)
+            print(f'F1-score on all examples: {f1_all}')
+        cm = confusion_matrix(y_real, y_pred)
         disp = ConfusionMatrixDisplay(confusion_matrix=cm)
         disp.plot()
-        plt.savefig(f"{name}_OOD.png")
-    df_id = X_test.iloc[id_indices]
-    if len(df_id) > 0:
-        y_real_id = y_test.iloc[id_indices].real_label
-        y_pred_id = model.estimators_[0].predict(df_id)
-        accuracy_id = accuracy_score(y_real_id, y_pred_id)
-        print(f'Accuracy on ID examples: {accuracy_id}')
-        if max(y_real) == 1:
-            f1_id = f1_score(y_real_id, y_pred_id)
-            print(f'F1-score on ID examples: {f1_id}')
-        cm = confusion_matrix(y_real_id, y_pred_id)
-        disp = ConfusionMatrixDisplay(confusion_matrix=cm)
-        disp.plot()
-        plt.savefig(f"{name}_IID.png")
+        plt.savefig(f"{name}_all.png")
+
+        df_ood = X_test.iloc[ood_indices]
+        if len(df_ood) > 0:
+            y_real_ood = y_test.iloc[ood_indices].real_label
+            y_pred_ood = model.estimators_[0].predict(df_ood)
+            accuracy_ood = accuracy_score(y_real_ood, y_pred_ood)
+            print(f'Accuracy on OOD examples: {accuracy_ood}')
+            if max(y_real) == 1:
+                f1_ood = f1_score(y_real_ood, y_pred_ood)
+                print(f'F1-score on OOD examples: {f1_ood}')
+            cm = confusion_matrix(y_real_ood, y_pred_ood)
+            disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+            disp.plot()
+            plt.savefig(f"{name}_OOD.png")
+        df_id = X_test.iloc[id_indices]
+        if len(df_id) > 0:
+            y_real_id = y_test.iloc[id_indices].real_label
+            y_pred_id = model.estimators_[0].predict(df_id)
+            accuracy_id = accuracy_score(y_real_id, y_pred_id)
+            print(f'Accuracy on ID examples: {accuracy_id}')
+            if max(y_real) == 1:
+                f1_id = f1_score(y_real_id, y_pred_id)
+                print(f'F1-score on ID examples: {f1_id}')
+            cm = confusion_matrix(y_real_id, y_pred_id)
+            disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+            disp.plot()
+            plt.savefig(f"{name}_IID.png")
 
 
 def get_rule(tree, feature_names, class_names, n_sample=1000):

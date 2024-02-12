@@ -1,4 +1,4 @@
-# Supervised Deep Embedding for Clustering with Decision Tree classifyer (DEC-DT)
+# Supervised Deep Embedding for Clustering with Decision Tree classifier (DEC-DT)
 
 This project use [DEC](https://arxiv.org/abs/1511.06335) on input image (or payload-byte) and extract k cluster with 
 n-dimension, and finally apply Decision Tree over this n-features to classify samples and detect OOD samples.
@@ -37,14 +37,23 @@ install dipendencies listed in require.txt file
 | ACI             | CICIDS2017 (9 attacks) | ACI2023                 |
 | UNSW            | CICIDS2017 (9 attacks) | UNSW15                  |
 
-**Note** for last 2 Experiment only test is avaible, so first it necessarily train with CICIDS2017.
+### Note
+
+1. For last 2 Experiment only test is avaible, so first it necessarily train with CICIDS2017.
 
          python main.py --name CICIDS2017 --bs 256 --pre_epoch 100 --epoch 300 --ds ../../dataset/CICIDS2017/
          python main.py --name UNSW --ds ../../dataset/UNSW15/ --no_train
          python DT.py --name UNSW 
 
-**Note** To test all cyber with a little retraining of the DT part, start by running main.py with CICIDS2017, ACI2023, 
+2. To test all cyber with a little retraining of the DT part, start by running main.py with CICIDS2017, ACI2023, 
 and UNSW15. Then, move the results to the same directory and use the directory name as --name.
+3. For 'MNIST', 'faschion', 'cifar10', 'roman' we use only Decision Tree to OOD detection.  There is no point in trying 
+to classify OOD examples because they have completely different classes.
+
+## Next sreps
+
+1. test on [MVTech dataset](https://www.mvtec.com/company/research/datasets/mvtec-ad)
+2. write paper
 
 ## Authors
 
