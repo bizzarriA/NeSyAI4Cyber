@@ -194,7 +194,7 @@ def plot(model, save_dir, target='train', epoch=None):
         pred = model.cluster(feature).max(1)[1].cpu().numpy()
 
     feature_2D = TSNE(2).fit_transform(feature.cpu().numpy())
-    plt.scatter(feature_2D[:, 0], feature_2D[:, 1], 16, pred, cmap='Paired')
+    plt.scatter(feature_2D[:, 0], feature_2D[:, 1], 4, pred, cmap='Paired')
     if epoch is None:
         plt.title(f'Test data')
         plt.savefig(f'{save_dir}/test.png')

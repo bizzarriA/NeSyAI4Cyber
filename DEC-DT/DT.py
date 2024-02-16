@@ -53,7 +53,7 @@ if std:
     print("*" * 50)
     print(f"Results {arg.name}:")
     print("*" * 50)
-    show_DT_result(multioutput_tree_model, X_test, y_test, name=exp_dir + "/MNIST")
+    show_DT_result(multioutput_tree_model, X_test, y_test, name=exp_dir + '/' + arg.name)
     print("*" * 50)
 else:
     print("*" * 50)

@@ -84,9 +84,9 @@ def load_cyber(csv_path, batch_size, num_worker=4, num_class=2, low_mem=True, la
 def load_benchmark(dim, batch_size, num_worker, path_train, path_test, path_OOD, path_val=None):
     t = T.Compose([
         T.Resize((dim, dim)),
-        T.Grayscale(),
+        # T.Grayscale(),
         T.ToTensor(),
-        nn.Flatten(0),
+        # nn.Flatten(0),
     ])
 
     tr_ds = datasets.ImageFolder(root=path_train, transform=t)
