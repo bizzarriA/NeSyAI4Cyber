@@ -28,7 +28,7 @@ def get_arg():
     arg.add_argument('--bs', default=256, type=int, help='batch size')
     arg.add_argument('--pre_epoch', default=100, type=int, help='epochs for train Autoencoder')
     arg.add_argument('--epoch', type=int, default=200, help='epochs for train DEC')
-    arg.add_argument('-k', type=int, default=7, help='num of clusters')
+    arg.add_argument('-k', type=int, default=10, help='num of clusters')
     arg.add_argument('--save_dir', default='results/', help='location where model and assets will be saved')
     arg.add_argument('--worker', default=4, type=int, help='num of workers')
     arg.add_argument('--seed', type=int, default=42, help='torch random seed')
