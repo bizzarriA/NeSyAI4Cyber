@@ -92,6 +92,8 @@ def pretrain(model, opt, ds, device, epochs, save_dir):
         loss_h.add(loss)
         if loss_h.better:
             torch.save(model, f'{save_dir}/fine_tune_AE.pt')
+        if epoch % 5 == 0:
+            plot_rec(model, x, save_dir, epoch)
         print(f'loss : {loss.item():.4f}  min loss : {loss_h.best.item():.4f}')
         print(f'lr: {opt.param_groups[0]["lr"]}')
 
@@ -121,7 +123,7 @@ def train(model, opt, ds, device, epochs, save_dir):
             centroid_distances = torch.sum(torch.cdist(centroids, centroids, p=num_clusters))/(num_clusters*(num_clusters - 1))
             loss_cluster = 1/centroid_distances
             y = nn.functional.one_hot(y, num_classes=num_clusters).float()
-            loss_cls = torch.nn.functional.cross_entropy(y, q)
+            loss_cls = 0.1 * torch.nn.functional.cross_entropy(y, q)
             batch_loss = loss_cls + loss_kld + loss_cluster
             batch_loss.backward()
             opt.step()
@@ -194,7 +196,7 @@ def plot(model, save_dir, target='train', epoch=None):
         pred = model.cluster(feature).max(1)[1].cpu().numpy()
 
     feature_2D = TSNE(2).fit_transform(feature.cpu().numpy())
-    plt.scatter(feature_2D[:, 0], feature_2D[:, 1], 16, pred, cmap='Paired')
+    plt.scatter(feature_2D[:, 0], feature_2D[:, 1], 4, pred, cmap='Paired')
     if epoch is None:
         plt.title(f'Test data')
         plt.savefig(f'{save_dir}/test.png')
@@ -206,4 +208,24 @@ def plot(model, save_dir, target='train', epoch=None):
         plt.scatter(feature_2D[:, 0], feature_2D[:, 1], 16, DATA_PLOT[target][1].cpu().numpy(), cmap='Paired')
         plt.title(f'Test data real label')
         plt.savefig(f'{save_dir}/test_real_label.png')
+        plt.close()
+
+def plot_rec(model, original, save_dir, epoch):
+    with torch.no_grad():
+        _, rec = model(original)
+
+    for i in range(min(5, len(original))):
+        original_img = original[i][0].cpu().numpy()
+        reconstructed_img = rec[i][0].cpu().numpy()
+
+        fig, axes = plt.subplots(1, 2, figsize=(8, 4))
+        axes[0].imshow(original_img, cmap='gray')
+        axes[0].set_title('Original Image')
+        axes[0].axis('off')
+
+        axes[1].imshow(reconstructed_img, cmap='gray')
+        axes[1].set_title('Reconstructed Image')
+        axes[1].axis('off')
+
+        plt.savefig(f'{save_dir}/rec_epoch_{epoch}.png')
         plt.close()

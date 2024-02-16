@@ -4,6 +4,8 @@ from sklearn.tree import DecisionTreeClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.multioutput import MultiOutputClassifier
 import joblib
+from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
+from matplotlib import pyplot as plt
 
 from eval import show_DT_result, get_rule
 
@@ -29,12 +31,17 @@ if not os.path.exists(exp_dir):
     os.makedirs(exp_dir, exist_ok=True)
 
 df = pd.read_csv(exp_dir + arg.ds)
-feature_name = ['f_0', 'f_1', 'f_2', 'f_3', 'f_4', 'f_5', 'f_6', 'f_7', 'f_8', 'f_9', 'f_10', 'f_11']
-target_name = ['real_label', 'OOD']
+feature_name = ['f_0', 'f_1', 'f_2', 'f_3', 'f_4', 'f_5', 'f_6', 'f_7', 'f_8', 'f_9']#, 'f_10', 'f_11']
+target_name = ['real_label']#, 'OOD']
 X = df[feature_name]
 y = df[target_name]
+y_pred = df['pred']
+cm = confusion_matrix(y_pred, y)
+disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+disp.plot()
+plt.savefig(f"{exp_dir}cm.png")
+exit()
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-
 tree_classifier = DecisionTreeClassifier()
 multioutput_tree_model = MultiOutputClassifier(tree_classifier)
 multioutput_tree_model.fit(X_train, y_train)
@@ -53,7 +60,7 @@ if std:
     print("*" * 50)
     print(f"Results {arg.name}:")
     print("*" * 50)
-    show_DT_result(multioutput_tree_model, X_test, y_test, name=exp_dir + "/MNIST")
+    show_DT_result(multioutput_tree_model, X_test, y_test, name=exp_dir + '/' + arg.name)
     print("*" * 50)
 else:
     print("*" * 50)

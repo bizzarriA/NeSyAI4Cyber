@@ -2,7 +2,9 @@ import torch
 import pandas as pd
 import numpy as np
 
-from sklearn.metrics import accuracy_score, f1_score, ConfusionMatrixDisplay, confusion_matrix
+from sklearn.metrics import accuracy_score, f1_score, ConfusionMatrixDisplay, confusion_matrix, \
+    roc_curve, auc, classification_report
+
 from sklearn.tree import _tree
 
 import matplotlib.pyplot as plt
@@ -13,7 +15,7 @@ matplotlib.rcParams.update({'font.size': 16})
 def eval_DEC(arg, OOD_ds, out_dir, test_ds=None):
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
-    print(f"{arg.name} test OOD ad IID")
+    print(f"{arg.name} test OOD ad ID")
     print()
     print('*' * 50)
     print('load the best DEC ...')
@@ -34,10 +36,6 @@ def eval_DEC(arg, OOD_ds, out_dir, test_ds=None):
             feature_tmp, y_tmp = torch.cat(feature).to(device), torch.cat(y)
             pred = dec.cluster(feature_tmp).max(1)[1].cpu().numpy()
         pred_total = pred
-        # for batch in OOD_ds:
-        print(f"Number of batches in OOD_ds: {len(OOD_ds)}")
-        print(f"Batch size: {OOD_ds.batch_size}")
-        print(f"Drop last: {OOD_ds.drop_last}")
 
         for batch_idx, batch in enumerate(OOD_ds):
             try:
@@ -67,14 +65,14 @@ def eval_DEC(arg, OOD_ds, out_dir, test_ds=None):
 
 
 def show_DT_result(model, X_test, y_test, name):
-    ood_predictions = model.estimators_[1].predict(X_test)  # Ottieni le predizioni OOD
+    ood_predictions = model.estimators_[1].predict(X_test)
     ood_real = y_test['OOD']
-    print("Accuracy detection OOD vs IID: ", accuracy_score(ood_real, ood_predictions))
-    print("F1-score detection OOD vs IID: ", f1_score(ood_real, ood_predictions))
+    print("Accuracy detection OOD vs ID: ", accuracy_score(ood_real, ood_predictions))
+    print("F1-score detection OOD vs ID: ", f1_score(ood_real, ood_predictions))
     cm = confusion_matrix(ood_real, ood_predictions)
     disp = ConfusionMatrixDisplay(confusion_matrix=cm)
     disp.plot()
-    plt.savefig(f"{name}_OOD_IID.png")
+    plt.savefig(f"{name}_OOD_ID.png")
     not_classify_list = ['MNIST', 'faschion', 'cifar10', 'roman']
     classify_accuracy = all(substring not in name for substring in not_classify_list)
     if classify_accuracy:
@@ -118,7 +116,49 @@ def show_DT_result(model, X_test, y_test, name):
             cm = confusion_matrix(y_real_id, y_pred_id)
             disp = ConfusionMatrixDisplay(confusion_matrix=cm)
             disp.plot()
-            plt.savefig(f"{name}_IID.png")
+            plt.savefig(f"{name}_ID.png")
+
+
+def show_KNN_result(model, X_test, y_test, name):
+    y_pred = model.predict(X_test)
+    y_real = y_test['OOD']
+    print("Accuracy detection OOD vs ID: ", accuracy_score(y_real, y_pred))
+    print("F1-score detection OOD vs ID: ", f1_score(y_real, y_pred))
+    accuracy = accuracy_score(y_test, y_pred)
+    conf_matrix = confusion_matrix(y_real, y_pred)
+    classification_report_str = classification_report(y_real, y_pred)
+
+    # Print the results
+    print("Accuracy:", accuracy)
+    print("\nConfusion Matrix:\n", conf_matrix)
+    print("\nClassification Report:\n", classification_report_str)
+    disp = ConfusionMatrixDisplay(confusion_matrix=conf_matrix)
+    disp.plot()
+
+    plt.savefig(f"{name}_KNN.png")
+
+    y_probabilities = model.predict_proba(X_test)[:, 1]
+
+    # Calculate ROC curve
+    fpr, tpr, thresholds = roc_curve(y_test, y_probabilities)
+
+    # Calculate AUROC
+    roc_auc = auc(fpr, tpr)
+    # Alternatively, you can use roc_auc_score directly
+    # roc_auc = roc_auc_score(y_test, y_probabilities)
+
+    # Plot ROC curve
+    plt.figure()
+    plt.plot(fpr, tpr, color='darkorange', lw=2, label='ROC curve (area = {:.2f})'.format(roc_auc))
+    plt.plot([0, 1], [0, 1], color='navy', lw=2, linestyle='--')
+    plt.xlabel('False Positive Rate')
+    plt.ylabel('True Positive Rate')
+    plt.title('Receiver Operating Characteristic (ROC) Curve')
+    plt.legend(loc='lower right')
+    plt.savefig(f"{name}_AUROC_KNN.png")
+
+    # Print AUROC score
+    print("AUROC:", roc_auc)
 
 
 def get_rule(tree, feature_names, class_names, n_sample=1000):
@@ -177,6 +217,3 @@ def get_rule(tree, feature_names, class_names, n_sample=1000):
     print("*" * 50)
 
     return rules
-
-
-

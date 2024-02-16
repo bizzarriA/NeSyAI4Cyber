@@ -12,13 +12,14 @@ import numpy as np
 import random
 
 import torch
-from torch.utils.data import random_split
-from torchvision import datasets
+from torchvision import transforms as T
+from torch import nn
+
 
 
 from utils import load_cyber, load_benchmark
 
-from train import train_DEC
+from train import train_DEC_Conv, train_DEC
 from eval import eval_DEC
 
 
@@ -26,7 +27,7 @@ def get_arg():
     arg = argparse.ArgumentParser()
     arg.add_argument('--name', required=True, type=str, help='Name of experiments')
     arg.add_argument('--bs', default=256, type=int, help='batch size')
-    arg.add_argument('--pre_epoch', default=100, type=int, help='epochs for train Autoencoder')
+    arg.add_argument('--pre_epoch', default=300, type=int, help='epochs for train Autoencoder')
     arg.add_argument('--epoch', type=int, default=200, help='epochs for train DEC')
     arg.add_argument('-k', type=int, default=10, help='num of clusters')
     arg.add_argument('--save_dir', default='results/', help='location where model and assets will be saved')
@@ -68,6 +69,13 @@ def main():
         torch.manual_seed(arg.seed)
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = True
+
+    t = T.Compose([
+        T.Resize((32, 32)),
+        T.Grayscale(),
+        T.ToTensor(),
+        # nn.Flatten(0),
+    ])
 
     if 'CICIDS2017' in arg.name:
         path_train = arg.ds + 'payload_train_resampled.csv'
@@ -119,49 +127,48 @@ def main():
     elif 'MNIST' in arg.name:
         ID_PATH = "../../dataset/data/mnist_png/"
         OOD_PATH = "../../dataset/data/andrew-ng-dcai-comp-2021-data/"
-        tr_ds, val_ds, test_ds, OOD_ds = load_benchmark(28,
-                                                        arg.bs,
+        tr_ds, val_ds, test_ds, OOD_ds = load_benchmark(arg.bs,
                                                         arg.worker,
                                                         ID_PATH + 'train/',
                                                         ID_PATH + 'test/',
                                                         OOD_PATH + 'train/',
-                                                        )
+                                                        t=t)
     elif 'cifar10' in arg.name:
         ID_PATH = "../../dataset/data/cifar10png/"
         OOD_PATH = "../../dataset/data/cifar100png/"
-        tr_ds, val_ds, test_ds, OOD_ds = load_benchmark(32,
-                                                        arg.bs,
+        tr_ds, val_ds, test_ds, OOD_ds = load_benchmark(arg.bs,
                                                         arg.worker,
                                                         ID_PATH+'train/',
                                                         ID_PATH+'test/',
-                                                        OOD_PATH+'train/',
-                                                        )
+                                                        OOD_PATH+'test/',
+                                                        t=t)
     elif 'roman' in arg.name:
         OOD_PATH = "../../dataset/data/mnist_png/"
         ID_PATH = "../../dataset/data/andrew-ng-dcai-comp-2021-data/"
 
-        tr_ds, val_ds, test_ds, OOD_ds = load_benchmark(28,
+        tr_ds, val_ds, test_ds, OOD_ds = load_benchmark(
                                                         arg.bs,
                                                         arg.worker,
                                                         ID_PATH + 'train/',
                                                         ID_PATH + 'test/',
                                                         OOD_PATH + 'train/',
-                                                        path_val=ID_PATH+'val/')
+                                                        path_val=ID_PATH+'val/', t=t)
     elif 'fashion' in arg.name:
         OOD_PATH = "../../dataset/data/mnist_png/"
         ID_PATH = "../../dataset/data/fashion_mnist_png/"
-        tr_ds, val_ds, test_ds, OOD_ds = load_benchmark(28,
+        tr_ds, val_ds, test_ds, OOD_ds = load_benchmark(
                                                         arg.bs,
                                                         arg.worker,
                                                         ID_PATH + 'train/',
                                                         ID_PATH + 'test/',
                                                         OOD_PATH + 'train/',
+                                                        t=t
                                                         )
     else:
         print("[ERROR] - for valid --name see readme.")
         return
     if not arg.no_train:
-        train_DEC(arg, tr_ds, val_ds, device, output_dir)
+        train_DEC_Conv(arg, tr_ds, val_ds, device, output_dir)
 
     eval_DEC(arg, OOD_ds, output_dir, test_ds=test_ds)
 

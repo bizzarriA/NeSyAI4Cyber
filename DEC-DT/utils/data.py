@@ -1,6 +1,4 @@
 import torch
-from torch import nn
-from torchvision import transforms as T
 from torchvision import datasets
 from torch.utils.data import Dataset, IterableDataset, DataLoader, random_split, Subset
 
@@ -81,13 +79,7 @@ def load_cyber(csv_path, batch_size, num_worker=4, num_class=2, low_mem=True, la
     return ds
 
 
-def load_benchmark(dim, batch_size, num_worker, path_train, path_test, path_OOD, path_val=None):
-    t = T.Compose([
-        T.Resize((dim, dim)),
-        T.Grayscale(),
-        T.ToTensor(),
-        nn.Flatten(0),
-    ])
+def load_benchmark(batch_size, num_worker, path_train, path_test, path_OOD, path_val=None, t=None):
 
     tr_ds = datasets.ImageFolder(root=path_train, transform=t)
     if path_val:
