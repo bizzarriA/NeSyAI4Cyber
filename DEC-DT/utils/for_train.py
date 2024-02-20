@@ -9,6 +9,9 @@ from torch.nn import Parameter
 
 from .nn import get_p
 from .for_eval import accuracy
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+
 
 DATA_PLOT = None
 
@@ -123,24 +126,35 @@ def train(model, opt, ds, device, epochs, save_dir):
             centroid_distances = torch.sum(torch.cdist(centroids, centroids, p=num_clusters))/(num_clusters*(num_clusters - 1))
             loss_cluster = 1/centroid_distances
             y = nn.functional.one_hot(y, num_classes=num_clusters).float()
+            predictions_classes = torch.argmax(q, dim=1)
+
+            # Calcola la matrice di confusione
+            conf_matrix = torch.zeros(num_clusters, num_clusters, dtype=torch.int64)
+            # Aggiorna la matrice di confusione
+            for i in range(len(y)):
+                true_class = y[i]
+                predicted_class = predictions_classes[i]
+                conf_matrix[true_class, predicted_class] += 1
+            _, col_idx = linear_sum_assignment(conf_matrix, maximize=True)
+            acc = np.trace(conf_matrix[:, col_idx]) / conf_matrix.sum()
             loss_cls = 0.1 * torch.nn.functional.cross_entropy(y, q)
             batch_loss = loss_cls + loss_kld + loss_cluster
             batch_loss.backward()
             opt.step()
-            closs += loss_cls * y.numel()
-            kloss += loss_kld * y.numel()
-            clusterloss += loss_cluster * 1 * y.numel()
+            closs += loss_cls
+            kloss += loss_kld
+            clusterloss += loss_cluster
             print(f'{i}/{n_batch}', end='\r')
 
         loss = closs + kloss + clusterloss
-        loss /= n_sample
+        loss /= n_batch
         loss_h.add(loss)
         if loss_h.better:
             torch.save(model, f'{save_dir}/DEC.pt')
         print(f'loss : {loss:.4f}  min loss : {loss_h.best:.4f} = ')
-        print(f'class loss : {closs/n_sample:.4f} + \n'
-              f'KL loss : {kloss/n_sample:.4f} + \n'
-              f'cluster Loss: {clusterloss/n_sample:.4f}')
+        print(f'class loss : {closs/n_batch:.4f} + \n'
+              f'KL loss : {kloss/n_batch:.4f} + \n'
+              f'cluster Loss: {clusterloss/n_batch:.4f}')
 
         acc_cluster = accuracy(model, ds, device)
         acc_cluster_h.add(acc_cluster)
