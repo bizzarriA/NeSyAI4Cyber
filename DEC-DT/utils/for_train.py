@@ -6,6 +6,7 @@ import pandas as pd
 import torch
 from torch import nn
 from torch.nn import Parameter
+import torch.nn.functional as F
 
 from .nn import get_p
 from .for_eval import accuracy
@@ -14,7 +15,8 @@ DATA_PLOT = None
 
 
 def normalize(X):
-    return torch.exp(1-X)
+    return torch.exp(1 - X)
+
 
 def set_data_plot(tr_ds, test_ds, device):
     global DATA_PLOT
@@ -120,27 +122,30 @@ def train(model, opt, ds, device, epochs, save_dir):
             loss_kld = loss_fn_kld(q.log(), get_p(q))
             centroids = model.cluster.center
             num_clusters = len(centroids)
-            centroid_distances = torch.sum(torch.cdist(centroids, centroids, p=num_clusters))/(num_clusters*(num_clusters - 1))
-            loss_cluster = 1/centroid_distances
-            y = nn.functional.one_hot(y, num_classes=num_clusters).float()
-            loss_cls = 0.1 * torch.nn.functional.cross_entropy(y, q)
-            batch_loss = loss_cls + loss_kld + loss_cluster
+            centroid_distances = torch.sum(torch.cdist(centroids, centroids, p=num_clusters)) / (
+                        num_clusters * (num_clusters - 1))
+            loss_cluster = 1 / centroid_distances
+            # y = nn.functional.one_hot(y, num_classes=num_clusters).float()
+            # loss_cls = 0.1 * torch.nn.functional.cross_entropy(y, q)
+            batch_loss = loss_kld + loss_cluster #+ loss_cls
             batch_loss.backward()
             opt.step()
-            closs += loss_cls * y.numel()
-            kloss += loss_kld * y.numel()
-            clusterloss += loss_cluster * 1 * y.numel()
+            #closs += loss_cls
+            kloss += loss_kld
+            clusterloss += loss_cluster
             print(f'{i}/{n_batch}', end='\r')
 
         loss = closs + kloss + clusterloss
-        loss /= n_sample
+        loss /= n_batch
         loss_h.add(loss)
         if loss_h.better:
             torch.save(model, f'{save_dir}/DEC.pt')
         print(f'loss : {loss:.4f}  min loss : {loss_h.best:.4f} = ')
-        print(f'class loss : {closs/n_sample:.4f} + \n'
-              f'KL loss : {kloss/n_sample:.4f} + \n'
-              f'cluster Loss: {clusterloss/n_sample:.4f}')
+        print(
+            # f'class loss : {closs/n_batch:.4f} + \n'
+            f'KL loss : {kloss / n_batch:.4f} + \n'
+            f'cluster Loss: {clusterloss / n_batch:.4f}'
+        )
 
         acc_cluster = accuracy(model, ds, device)
         acc_cluster_h.add(acc_cluster)
@@ -150,7 +155,8 @@ def train(model, opt, ds, device, epochs, save_dir):
         if epoch % 5 == 0:
             plot(model, save_dir, 'train', epoch)
 
-    df = pd.DataFrame(zip(range(1, epoch + 1), loss_h.history, acc_cluster_h.history), columns=['epoch', 'loss', 'acc_cluster'])
+    df = pd.DataFrame(zip(range(1, epoch + 1), loss_h.history, acc_cluster_h.history),
+                      columns=['epoch', 'loss', 'acc_cluster'])
     df.to_excel(f'{save_dir}/train.xlsx', index=False)
 
 
@@ -209,6 +215,7 @@ def plot(model, save_dir, target='train', epoch=None):
         plt.title(f'Test data real label')
         plt.savefig(f'{save_dir}/test_real_label.png')
         plt.close()
+
 
 def plot_rec(model, original, save_dir, epoch):
     with torch.no_grad():
