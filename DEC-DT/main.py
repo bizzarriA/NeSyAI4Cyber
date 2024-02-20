@@ -17,7 +17,7 @@ from torch import nn
 
 
 
-from utils import load_cyber, load_benchmark
+from utils import load_cyber, load_benchmark, print_cm
 
 from train import train_DEC_Conv, train_DEC
 from eval import eval_DEC
@@ -71,8 +71,8 @@ def main():
         torch.backends.cudnn.benchmark = True
 
     t = T.Compose([
-        T.Resize((32, 32)),
-        T.Grayscale(),
+        T.Resize((800, 800)),
+        # T.Grayscale(),
         T.ToTensor(),
         # nn.Flatten(0),
     ])
@@ -164,6 +164,17 @@ def main():
                                                         OOD_PATH + 'train/',
                                                         t=t
                                                         )
+    elif 'mvtech' in arg.name:
+        OOD_PATH = "../../dataset/pill_mvtec/OOD"
+        ID_PATH = "../../dataset/pill_mvtec/"
+        tr_ds, val_ds, test_ds, OOD_ds = load_benchmark(
+            arg.bs,
+            arg.worker,
+            ID_PATH + 'train/',
+            ID_PATH + 'test/',
+            OOD_PATH,
+            t=t
+        )
     else:
         print("[ERROR] - for valid --name see readme.")
         return
