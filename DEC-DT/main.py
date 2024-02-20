@@ -77,6 +77,14 @@ def main():
         # nn.Flatten(0),
     ])
 
+    augmentation_transform = T.Compose([
+        T.Resize(224),
+        T.RandomHorizontalFlip(),
+        T.RandomRotation(degrees=30),
+        T.ToTensor(),
+        T.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+    ])
+
     if 'CICIDS2017' in arg.name:
         path_train = arg.ds + 'payload_train_resampled.csv'
         tr_ds = load_cyber(path_train, arg.bs,
@@ -173,7 +181,7 @@ def main():
             ID_PATH + 'train/',
             ID_PATH + 'test/',
             OOD_PATH,
-            t=t
+            t=augmentation_transform
         )
     else:
         print("[ERROR] - for valid --name see readme.")

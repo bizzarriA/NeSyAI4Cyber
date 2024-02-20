@@ -55,29 +55,29 @@ class AutoEncoder(nn.Module):
 class AEConv(torch.nn.Module):
     def __init__(self, channel=3):
         super(AEConv, self).__init__()
-        self.encoder = nn.Sequential( # input [batch, 3, 32, 32] - [batch, 3, 800, 800]
-            nn.Conv2d(channel, 12, 4, stride=2, padding=1),  # [batch, 12, 16, 16] - [batch, 12, 400, 400]
+        self.encoder = nn.Sequential( # input [batch, 3, 32, 32] - [batch, 3, 224, 224]
+            nn.Conv2d(channel, 12, 4, stride=2, padding=1),  # [batch, 12, 16, 16] - [batch, 12, 112, 112]
             nn.ReLU(),
-            nn.Conv2d(12, 24, 4, stride=2, padding=1),  # [batch, 24, 8, 8] - [batch, 24, 200, 200]
+            nn.Conv2d(12, 24, 4, stride=2, padding=1),  # [batch, 24, 8, 8] - [batch, 24, 56, 56]
             nn.ReLU(),
-            nn.Conv2d(24, 48, 4, stride=2, padding=1),  # [batch, 48, 4, 4] - [batch, 48, 100, 100]
+            nn.Conv2d(24, 48, 4, stride=2, padding=1),  # [batch, 48, 4, 4] - [batch, 48, 28, 28]
             nn.ReLU(),
-            nn.Conv2d(48, 96, 4, stride=2, padding=1),  # [batch, 96, 2, 2] - [batch, 96, 50, 50]
+            nn.Conv2d(48, 96, 4, stride=2, padding=1),  # [batch, 96, 2, 2] - [batch, 96, 14, 14]
             nn.ReLU(),
-            nn.Conv2d(96, 96, 4, stride=2, padding=1),  # - - [batch, 96, 25, 25]
-            nn.ReLU(),
+            # nn.Conv2d(96, 96, 4, stride=2, padding=1),  # - - [batch, 96, 7, 7]
+            # nn.ReLU(),
             nn.Flatten(),
-            nn.Linear(96*25*25, 10),
+            nn.Linear(96*14*14, 10),
             # nn.ReLU(),
             # 10
             # nn.Softmax(),
         )
         self.decoder = nn.Sequential(
-            nn.Linear(10, 96*25*25),
+            nn.Linear(10, 96*14*14),
             nn.ReLU(),
-            nn.Unflatten(1,(96, 25, 25)),
-            nn.ConvTranspose2d(96, 96, 4, stride=2, padding=1),  # [batch, 48, 4, 4]
-            nn.ReLU(),
+            nn.Unflatten(1,(96, 14, 14)),
+            # nn.ConvTranspose2d(96, 96, 4, stride=2, padding=1),  # [batch, 48, 4, 4]
+            # nn.ReLU(),
             nn.ConvTranspose2d(96, 48, 4, stride=2, padding=1),  # [batch, 48, 4, 4]
             nn.ReLU(),
             nn.ConvTranspose2d(48, 24, 4, stride=2, padding=1),  # [batch, 24, 8, 8]
