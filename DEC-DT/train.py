@@ -1,4 +1,3 @@
-import os
 from time import time
 
 import torch
@@ -9,8 +8,8 @@ from utils import (set_data_plot, plot, print_cm,
                    pretrain, train, get_initial_center,
                    accuracy)
 
+def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1):
 
-def train_DEC(arg, tr_ds, val_ds, device, output_dir):
     # for visualize
     set_data_plot(tr_ds, val_ds, device)
 
@@ -25,12 +24,8 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir):
 
     # initial center
     t2 = time()
-    # try:
     ae = torch.load(f'{output_dir}/fine_tune_AE.pt', device)
     center = get_initial_center(ae, tr_ds, device, arg.k)
-    # except Exception:
-    #     print("None fine_tune_AE.pt found, please check the path")
-    #     return
     t3 = time()
 
     # train dec
@@ -40,7 +35,7 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir):
     print(f'DEC param: {sum(p.numel() for p in dec.parameters()) / 1e6:.2f} M')
     opt = SGD(dec.parameters(), 0.01, 0.9, nesterov=True)
     t4 = time()
-    train(dec, opt, tr_ds, device, arg.epoch, output_dir)
+    train(dec, opt, tr_ds, device, arg.epoch, output_dir, alpha, beta, omega)
     t5 = time()
 
     print()
@@ -57,17 +52,17 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir):
     print(f'get inititial time: {t3 - t2:.2f} s')
     print(f'train DEC time: {t5 - t4:.2f} s')
 
-def train_DEC_Conv(arg, tr_ds, val_ds, device, output_dir):
+def train_DEC_Conv(arg, tr_ds, val_ds, device, output_dir, input_dim=32):
     # for visualize
     set_data_plot(tr_ds, val_ds, device)
 
     # train autoencoder
     t0 = time()
-    ae = AEConv(channel=3).to(device)
+    ae = AEConv(channel=3, input_dim=input_dim).to(device)
     if arg.pre_epoch > 0:
         print(f'\nAE param: {sum(p.numel() for p in ae.parameters()) / 1e6:.2f} M')
         opt = AdamW(ae.parameters())
-        pretrain(ae, opt, tr_ds, device, arg.pre_epoch, output_dir)
+        pretrain(ae, opt, tr_ds, device, arg.pre_epoch, output_dir, name=arg.name)
         ae = torch.load(f'{output_dir}/fine_tune_AE.pt', device)
     t1 = time()
 
@@ -77,8 +72,8 @@ def train_DEC_Conv(arg, tr_ds, val_ds, device, output_dir):
     t3 = time()
 
     # train dec
-    print('\nload the best encoder and build DEC ...')
-    ae = torch.load(f'{output_dir}/fine_tune_AE.pt', device)
+    # print('\nload the best encoder and build DEC ...')
+    # ae = torch.load(f'{output_dir}/fine_tune_AE.pt', device)
     dec = DEC(ae.encoder, center, alpha=1).to(device)
     print(f'DEC param: {sum(p.numel() for p in dec.parameters()) / 1e6:.2f} M')
     opt = SGD(dec.parameters(), 0.01, 0.9, nesterov=True)

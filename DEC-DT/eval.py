@@ -4,7 +4,7 @@ import numpy as np
 
 from sklearn.metrics import accuracy_score, f1_score, ConfusionMatrixDisplay, confusion_matrix, \
     roc_curve, auc, classification_report
-
+from scipy.optimize import linear_sum_assignment
 from sklearn.tree import _tree
 
 import matplotlib.pyplot as plt
@@ -12,56 +12,94 @@ import matplotlib
 
 matplotlib.rcParams.update({'font.size': 16})
 
-def eval_DEC(arg, OOD_ds, out_dir, test_ds=None):
+from scipy.optimize import linear_sum_assignment
+
+def map_clusters_to_labels(true_labels, predicted_clusters):
+    # true_labels_tensor = torch.from_numpy(np.array(true_labels))  # Converti in array NumPy prima di creare il tensore
+    # predicted_clusters_tensor = torch.from_numpy(np.array(predicted_clusters))  # Converti in array NumPy prima di creare il tensore
+
+    unique_true_labels = np.unique(true_labels)
+    unique_predicted_clusters = np.unique(true_labels)
+
+    cost_matrix = confusion_matrix(true_labels, predicted_clusters)
+    row_ind, col_ind = linear_sum_assignment(cost_matrix, maximize=True)
+    print(unique_predicted_clusters, unique_true_labels)
+    mapping = {unique_predicted_clusters[j]: unique_true_labels[i] for i, j in zip(row_ind, col_ind)}
+
+    # Mappa i cluster predetti alle vere etichette
+    mapped_labels = np.vectorize(mapping.get)(predicted_clusters)
+    print(mapping)
+    return mapped_labels
+
+
+
+def eval_DEC(name, OOD_ds, out_dir, test_ds=None, far_OOD=None):
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
-    print(f"{arg.name} test OOD ad ID")
+    print(f"{name} test OOD ad ID")
     print()
     print('*' * 50)
     print('load the best DEC ...')
     dec = torch.load(f'{out_dir}/DEC.pt', device)
     print('Evaluate ...')
     print('*' * 50)
-    feature, y, ood_id, pred = [], [], [], []
+    feature_tmp, y_tmp, ood_tmp, pred_tmp = [], [], [], []
     dec.eval()
+    feature, y, ood_id, pred = [], [], [], []
     with torch.no_grad():
+        for batch in OOD_ds:
+            data, label = batch
+            data = data.to(device)
+            x = dec.encoder(data)
+            feature.append(x)
+            ood_id.append(torch.full(label.shape, 1))
+            y.append(label)
+        feature, y, ood_id = torch.cat(feature).to(device), torch.cat(y), torch.cat(ood_id)
+        pred = dec.cluster(feature).max(1)[1].cpu().numpy()
         if test_ds is not None:
             for batch in test_ds:
                 data, label = batch
                 data = data.to(device)
                 x = dec.encoder(data)
-                feature.append(x)
-                ood_id.append(torch.full(label.shape, 0))
-                y.append(label)
-            feature_tmp, y_tmp = torch.cat(feature).to(device), torch.cat(y)
-            pred = dec.cluster(feature_tmp).max(1)[1].cpu().numpy()
-        pred_total = pred
-
-        for batch_idx, batch in enumerate(OOD_ds):
-            try:
+                feature_tmp.append(x)
+                ood_tmp.append(torch.full(label.shape, 0))
+                y_tmp.append(label)
+            feature_tmp, y_tmp, ood_tmp = torch.cat(feature_tmp).to(device), torch.cat(y_tmp), torch.cat(ood_tmp)
+            pred_tmp = dec.cluster(feature_tmp).max(1)[1].cpu().numpy()
+            pred_tmp = map_clusters_to_labels(y_tmp, pred_tmp)
+            pred = np.concatenate([pred_tmp, pred], axis=0)
+            y = np.concatenate([y_tmp, y], axis=0)
+            ood_id = np.concatenate([ood_tmp, ood_id], axis=0)
+            feature = np.concatenate([feature_tmp, feature])
+            pred = map_clusters_to_labels(y, pred)
+        if far_OOD is not None:
+            feature_tmp, y_tmp, ood_tmp, pred_tmp = [], [], [], []
+            for batch in far_OOD:
                 data, label = batch
                 data = data.to(device)
                 x = dec.encoder(data)
-                feature.append(x)
-                ood_id.append(torch.full(label.shape, 1))
-                y.append(label)
-            except RuntimeError as e:
-                print(f"Error in batch {batch_idx}: {e}")
-                for tensor in batch:
-                    print(tensor)
+                feature_tmp.append(x)
+                ood_tmp.append(torch.full(label.shape, 1))
+                y_tmp.append(label)
+            feature_tmp, y_tmp, ood_tmp = torch.cat(feature_tmp).to(device), torch.cat(y_tmp), torch.cat(ood_tmp)
+            pred_tmp = dec.cluster(feature_tmp).max(1)[1].cpu().numpy()
+            print('save csv ...')
+            feature_names = [f"f_{i}" for i in range(feature.shape[1])]
+            df_far = pd.DataFrame(feature_tmp, columns=feature_names)
+            df_far['real_label'] = y_tmp
+            df_far['pred'] = pred_tmp
+            df_far['OOD'] = ood_tmp
 
+            df_far.to_csv(out_dir + '/result_DEC_far_OOD.csv', index=False)
 
-        feature, y, ood_id = torch.cat(feature).to(device), torch.cat(y), torch.cat(ood_id)
-        pred = dec.cluster(feature).max(1)[1].cpu().numpy()
-        np.concatenate([pred_total, pred], axis=0)
         print('save csv ...')
         feature_names = [f"f_{i}" for i in range(feature.shape[1])]
-        df = pd.DataFrame(feature.cpu().numpy(), columns=feature_names)
-        df['real_label'] = y.cpu().numpy()
+        df = pd.DataFrame(feature, columns=feature_names)
+        df['real_label'] = y
         df['pred'] = pred
-        df['OOD'] = ood_id.cpu().numpy()
+        df['OOD'] = ood_id
 
-        df.to_csv(out_dir + '/result_DEC.csv', index=False)
+        df.to_csv(out_dir + f'/{name}_result_test.csv', index=False)
 
 
 def show_DT_result(model, X_test, y_test, name):
@@ -70,12 +108,13 @@ def show_DT_result(model, X_test, y_test, name):
     print("Accuracy detection OOD vs ID: ", accuracy_score(ood_real, ood_predictions))
     print("F1-score detection OOD vs ID: ", f1_score(ood_real, ood_predictions))
     cm = confusion_matrix(ood_real, ood_predictions)
+    # cm = cm / cm.sum()
     disp = ConfusionMatrixDisplay(confusion_matrix=cm)
     disp.plot()
     plt.savefig(f"{name}_OOD_ID.png")
     not_classify_list = ['MNIST', 'faschion', 'cifar10', 'roman']
-    classify_accuracy = all(substring not in name for substring in not_classify_list)
-    if classify_accuracy:
+    cyber = all(substring not in name for substring in not_classify_list)
+    if cyber:
         ood_indices = np.where(ood_predictions == 1)[0]
         id_indices = np.where(ood_predictions == 0)[0]
 
@@ -117,6 +156,36 @@ def show_DT_result(model, X_test, y_test, name):
             disp = ConfusionMatrixDisplay(confusion_matrix=cm)
             disp.plot()
             plt.savefig(f"{name}_ID.png")
+    else:
+        y_real = y_test['real_label']
+        id_indices = np.where(ood_predictions == 0)[0]
+        df_id = X_test[id_indices]
+        if len(df_id) > 0:
+            y_real_id = y_real[id_indices]
+            y_pred_id = y_test[id_indices].pred
+            accuracy_id = accuracy_score(y_real_id, y_pred_id)
+            print(f'Accuracy on ID classified examples: {accuracy_id}')
+            if max(y_real) == 1:
+                f1_id = f1_score(y_real_id, y_pred_id)
+                print(f'F1-score on ID classified examples: {f1_id}')
+            cm = confusion_matrix(y_real_id, y_pred_id)
+            disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+            disp.plot()
+            plt.savefig(f"{name}_ID_classified.png")
+        id_indices = np.where(y_test['OOD'] == 0)[0]
+        df_id = X_test[id_indices]
+        if len(df_id) > 0:
+            y_real_id = y_test[id_indices].real_label
+            y_pred_id = y_test[id_indices].pred
+            accuracy_id = accuracy_score(y_real_id, y_pred_id)
+            print(f'Accuracy on ID real examples: {accuracy_id}')
+            if max(y_real) == 1:
+                f1_id = f1_score(y_real_id, y_pred_id)
+                print(f'F1-score on ID real examples: {f1_id}')
+            cm = confusion_matrix(y_real_id, y_pred_id)
+            disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+            disp.plot()
+            plt.savefig(f"{name}_ID_real.png")
 
 
 def show_KNN_result(model, X_test, y_test, name):

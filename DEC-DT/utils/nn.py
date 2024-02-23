@@ -51,41 +51,51 @@ class AutoEncoder(nn.Module):
 
 
 # Creating a PyTorch class
-# 28*28 ==> 9 ==> 28*28
 class AEConv(torch.nn.Module):
-    def __init__(self, channel=3):
+    def __init__(self, channel=3, input_dim=32):
         super(AEConv, self).__init__()
-        self.encoder = nn.Sequential( # input [batch, 3, 32, 32] - [batch, 3, 224, 224]
-            nn.Conv2d(channel, 12, 4, stride=2, padding=1),  # [batch, 12, 16, 16] - [batch, 12, 112, 112]
+        n_layer = 3
+        stride = 2
+        padding = 1
+        k_size = 4
+        dim = input_dim
+        for _ in range(n_layer):
+            dim = int(((dim - k_size + 2*padding)/stride) + 1)
+        print(dim)
+        self.encoder = nn.Sequential(
+            nn.Conv2d(channel, 12, k_size, stride=stride, padding=padding),
             nn.ReLU(),
-            nn.Conv2d(12, 24, 4, stride=2, padding=1),  # [batch, 24, 8, 8] - [batch, 24, 56, 56]
+            nn.Conv2d(12, 24, k_size, stride=stride, padding=padding),
             nn.ReLU(),
-            nn.Conv2d(24, 48, 4, stride=2, padding=1),  # [batch, 48, 4, 4] - [batch, 48, 28, 28]
+            nn.Conv2d(24, 48, k_size, stride=stride, padding=padding),
             nn.ReLU(),
-            nn.Conv2d(48, 96, 4, stride=2, padding=1),  # [batch, 96, 2, 2] - [batch, 96, 14, 14]
-            nn.ReLU(),
-            # nn.Conv2d(96, 96, 4, stride=2, padding=1),  # - - [batch, 96, 7, 7]
+            # nn.Conv2d(48, 96, 4, stride=2, padding=1),
+            # nn.ReLU(),
+            # nn.Conv2d(96, 96, 4, stride=2, padding=1),
             # nn.ReLU(),
             nn.Flatten(),
-            nn.Linear(96*14*14, 10),
+            nn.Linear(48*dim*dim, 48*dim),
+            nn.Linear(48*dim, 48),
+            nn.Linear(48, 16)
             # nn.ReLU(),
             # 10
             # nn.Softmax(),
         )
         self.decoder = nn.Sequential(
-            nn.Linear(10, 96*14*14),
-            nn.ReLU(),
-            nn.Unflatten(1,(96, 14, 14)),
-            # nn.ConvTranspose2d(96, 96, 4, stride=2, padding=1),  # [batch, 48, 4, 4]
+            # nn.Linear(10, 96*14*14),
             # nn.ReLU(),
-            nn.ConvTranspose2d(96, 48, 4, stride=2, padding=1),  # [batch, 48, 4, 4]
+            nn.Linear(16, 48*dim*dim),
+            nn.Unflatten(1, (48, dim, dim)),
+            # nn.ConvTranspose2d(96, 96, 4, stride=2, padding=1),
+            # nn.ReLU()
+            # nn.ConvTranspose2d(96, 48, 4, stride=2, padding=1),
+            # nn.ReLU(),
+            nn.ConvTranspose2d(48, 24, k_size, stride=2, padding=1),
             nn.ReLU(),
-            nn.ConvTranspose2d(48, 24, 4, stride=2, padding=1),  # [batch, 24, 8, 8]
+            nn.ConvTranspose2d(24, 12, k_size, stride=2, padding=1),
             nn.ReLU(),
-            nn.ConvTranspose2d(24, 12, 4, stride=2, padding=1),  # [batch, 12, 16, 16]
-            nn.ReLU(),
-            nn.ConvTranspose2d(12, 3, 4, stride=2, padding=1),  # [batch, 3, 32, 32]
-            # nn.Sigmoid(),
+            nn.ConvTranspose2d(12, 3, k_size, stride=2, padding=1),
+            nn.Sigmoid(),
         )
 
     def forward(self, x):
@@ -120,6 +130,7 @@ class DEC(nn.Module):
         super().__init__()
         self.encoder = encoder
         self.cluster = Cluster(center, alpha)
+        self.softmax = nn.Softmax()
 
     def forward(self, x):
         z = self.encoder(x)

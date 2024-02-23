@@ -1,5 +1,6 @@
 from sklearn.cluster import KMeans
 from sklearn.manifold import TSNE
+from sklearn.metrics import confusion_matrix
 from matplotlib import pyplot as plt
 import pandas as pd
 
@@ -12,7 +13,7 @@ from .nn import get_p
 from .for_eval import accuracy
 import numpy as np
 from scipy.optimize import linear_sum_assignment
-
+import wandb
 
 DATA_PLOT = None
 
@@ -70,9 +71,28 @@ def get_initial_center(model, ds, device, n_cluster):
     return center
 
 
+def map_clusters_to_labels(true_labels, predicted_clusters):
+    true_labels = torch.argmax(true_labels, dim=1).detach().numpy()
+    predicted_clusters_max = torch.argmax(predicted_clusters, dim=1).detach().numpy()
+
+    unique_true_labels = [i for i in range(10)]
+    unique_predicted_clusters = [i for i in range(10)]
+    cost_matrix = confusion_matrix(true_labels, predicted_clusters_max)
+    row_ind, col_ind = linear_sum_assignment(cost_matrix, maximize=True)
+    mapping = {unique_predicted_clusters[j]: unique_true_labels[i] for i, j in zip(row_ind, col_ind)}
+
+    # Correzione: Verifica che tutti gli indici mappati siano presenti nel mapping
+    indices_mapped = [mapping.get(k, 0) for k in unique_predicted_clusters]
+
+    # Correzione: Utilizza torch.from_numpy per convertire l'array NumPy in un tensore PyTorch
+    mapped_labels = predicted_clusters[:, indices_mapped]
+    # mapped_labels = torch.from_numpy(mapped_labels)
+
+    return mapped_labels
+
+
 def pretrain(model, opt, ds, device, epochs, save_dir):
     print('begin train AutoEncoder ...')
-
     loss_fn = nn.MSELoss()
     n_sample, n_batch = len(ds.dataset), len(ds)
     model.train()
@@ -87,6 +107,7 @@ def pretrain(model, opt, ds, device, epochs, save_dir):
             opt.zero_grad()
             x = x.to(device)
             _, gen = model(x)
+            # print(np.shape(x), np.shape(gen))
             batch_loss = loss_fn(x, gen)
             batch_loss.backward()
             opt.step()
@@ -97,13 +118,15 @@ def pretrain(model, opt, ds, device, epochs, save_dir):
         loss_h.add(loss)
         if loss_h.better:
             torch.save(model, f'{save_dir}/fine_tune_AE.pt')
-        if epoch % 1 == 0:
-            plot_rec(model, x, save_dir, epoch)
+        # if epoch % 10 == 0:
+        #     plot_rec(model, x, save_dir, epoch)
+
+        wandb.log({"loss_AE": loss.item()})
         print(f'loss : {loss.item():.4f}  min loss : {loss_h.best.item():.4f}')
         print(f'lr: {opt.param_groups[0]["lr"]}')
 
 
-def train(model, opt, ds, device, epochs, save_dir):
+def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1):
     print('begin train DEC ...')
 
     loss_fn_kld = nn.KLDivLoss(reduction='batchmean')
@@ -122,30 +145,38 @@ def train(model, opt, ds, device, epochs, save_dir):
             x = x.to(device)
             y = y.to(device)
             q = model(x)
-            loss_kld = loss_fn_kld(q.log(), get_p(q))
+
+            # kl divergence
+            loss_kld = alpha * loss_fn_kld(q.log(), get_p(q))
+
+            # contrastive loss
             centroids = model.cluster.center
             num_clusters = len(centroids)
             centroid_distances = torch.sum(torch.cdist(centroids, centroids, p=num_clusters)) / (
                         num_clusters * (num_clusters - 1))
-            loss_cluster = 1 / centroid_distances
-            # y = nn.functional.one_hot(y, num_classes=num_clusters).float()
-            # loss_cls = 0.1 * torch.nn.functional.cross_entropy(y, q)
-            batch_loss = loss_kld + loss_cluster #+ loss_cls
+            loss_cluster = beta * 1 / centroid_distances
+
+            # classification loss
+            y = nn.functional.one_hot(y, num_classes=num_clusters).float()
+            # pred = q
+            # pred = map_clusters_to_labels(y, pred)
+            loss_cls = omega * torch.nn.functional.cross_entropy(y, q)
+
+            # total loss
+            batch_loss = loss_kld + loss_cluster + loss_cls
             batch_loss.backward()
             opt.step()
-            #closs += loss_cls
+            closs += loss_cls
             kloss += loss_kld
             clusterloss += loss_cluster
             print(f'{i}/{n_batch}', end='\r')
 
-        loss = closs + kloss + clusterloss
+        loss = kloss + clusterloss + closs
         loss /= n_batch
         loss_h.add(loss)
-        if loss_h.better:
-            torch.save(model, f'{save_dir}/DEC.pt')
         print(f'loss : {loss:.4f}  min loss : {loss_h.best:.4f} = ')
         print(
-            # f'class loss : {closs/n_batch:.4f} + \n'
+            f'class loss : {closs/n_batch:.4f} + \n'
             f'KL loss : {kloss / n_batch:.4f} + \n'
             f'cluster Loss: {clusterloss / n_batch:.4f}'
         )
@@ -153,9 +184,16 @@ def train(model, opt, ds, device, epochs, save_dir):
         acc_cluster_h.add(acc_cluster)
         print(f'acc cluster : {acc_cluster:.4f}  max acc : {acc_cluster_h.best:.4f}')
         print(f'lr: {opt.param_groups[0]["lr"]}')
-
+        if acc_cluster_h.better:
+            torch.save(model, f'{save_dir}/DEC_{epoch}_best_acc.pt')
+        wandb.log({"loss": loss.item(),
+                   "loss_kl": kloss / n_batch,
+                   "loss_cont": clusterloss / n_batch,
+                   "loss_class": closs / n_batch,
+                   "accuracy": acc_cluster})
         if epoch % 5 == 0:
             plot(model, save_dir, 'train', epoch)
+            torch.save(model, f'{save_dir}/DEC.pt')
 
     df = pd.DataFrame(zip(range(1, epoch + 1), loss_h.history, acc_cluster_h.history),
                       columns=['epoch', 'loss', 'acc_cluster'])
@@ -224,15 +262,15 @@ def plot_rec(model, original, save_dir, epoch):
         _, rec = model(original)
 
     for i in range(min(5, len(original))):
-        original_img = original[i][0].cpu().numpy()
-        reconstructed_img = rec[i][0].cpu().numpy()
+        original_img = original[i].cpu().numpy().transpose(1, 2, 0)
+        reconstructed_img = rec[i].cpu().numpy().transpose(1, 2, 0)
 
         fig, axes = plt.subplots(1, 2, figsize=(8, 4))
-        axes[0].imshow(original_img, cmap='gray')
+        axes[0].imshow(original_img)
         axes[0].set_title('Original Image')
         axes[0].axis('off')
 
-        axes[1].imshow(reconstructed_img, cmap='gray')
+        axes[1].imshow(reconstructed_img)
         axes[1].set_title('Reconstructed Image')
         axes[1].axis('off')
 
