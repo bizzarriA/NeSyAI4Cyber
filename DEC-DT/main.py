@@ -71,7 +71,7 @@ def main():
         torch.backends.cudnn.benchmark = True
 
     t = T.Compose([
-        T.Resize((800, 800)),
+        T.Resize((32, 32)),
         # T.Grayscale(),
         T.ToTensor(),
         # nn.Flatten(0),
