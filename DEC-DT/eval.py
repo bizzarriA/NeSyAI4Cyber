@@ -33,7 +33,7 @@ def map_clusters_to_labels(true_labels, predicted_clusters):
 
 
 
-def eval_DEC(name, OOD_ds, out_dir, test_ds=None, far_OOD=None):
+def eval_DEC(name, OOD_ds, out_dir, test_ds=None, label_name=None):
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
     print(f"{name} test OOD ad ID")
@@ -43,54 +43,35 @@ def eval_DEC(name, OOD_ds, out_dir, test_ds=None, far_OOD=None):
     dec = torch.load(f'{out_dir}/DEC.pt', device)
     print('Evaluate ...')
     print('*' * 50)
-    feature_tmp, y_tmp, ood_tmp, pred_tmp = [], [], [], []
     dec.eval()
     feature, y, ood_id, pred = [], [], [], []
     with torch.no_grad():
         for batch in OOD_ds:
-            data, label = batch
+            data, labels = batch
             data = data.to(device)
             x = dec.encoder(data)
             feature.append(x)
-            ood_id.append(torch.full(label.shape, 1))
-            y.append(label)
-        feature, y, ood_id = torch.cat(feature).to(device), torch.cat(y), torch.cat(ood_id)
-        pred = dec.cluster(feature).max(1)[1].cpu().numpy()
+            labels = labels.to(device)
+            if label_name:
+                labels = torch.tensor([0 if y == label_name else 1 for y in labels])
+            ood_id.append(torch.full(labels.shape, 1))
+            y.append(labels)
         if test_ds is not None:
             for batch in test_ds:
-                data, label = batch
+                data, labels = batch
                 data = data.to(device)
                 x = dec.encoder(data)
-                feature_tmp.append(x)
-                ood_tmp.append(torch.full(label.shape, 0))
-                y_tmp.append(label)
-            feature_tmp, y_tmp, ood_tmp = torch.cat(feature_tmp).to(device), torch.cat(y_tmp), torch.cat(ood_tmp)
-            pred_tmp = dec.cluster(feature_tmp).max(1)[1].cpu().numpy()
-            pred_tmp = map_clusters_to_labels(y_tmp, pred_tmp)
-            pred = np.concatenate([pred_tmp, pred], axis=0)
-            y = np.concatenate([y_tmp, y], axis=0)
-            ood_id = np.concatenate([ood_tmp, ood_id], axis=0)
-            feature = np.concatenate([feature_tmp, feature])
-            pred = map_clusters_to_labels(y, pred)
-        if far_OOD is not None:
-            feature_tmp, y_tmp, ood_tmp, pred_tmp = [], [], [], []
-            for batch in far_OOD:
-                data, label = batch
-                data = data.to(device)
-                x = dec.encoder(data)
-                feature_tmp.append(x)
-                ood_tmp.append(torch.full(label.shape, 1))
-                y_tmp.append(label)
-            feature_tmp, y_tmp, ood_tmp = torch.cat(feature_tmp).to(device), torch.cat(y_tmp), torch.cat(ood_tmp)
-            pred_tmp = dec.cluster(feature_tmp).max(1)[1].cpu().numpy()
-            print('save csv ...')
-            feature_names = [f"f_{i}" for i in range(feature.shape[1])]
-            df_far = pd.DataFrame(feature_tmp, columns=feature_names)
-            df_far['real_label'] = y_tmp
-            df_far['pred'] = pred_tmp
-            df_far['OOD'] = ood_tmp
-
-            df_far.to_csv(out_dir + '/result_DEC_far_OOD.csv', index=False)
+                labels = labels.to(device)
+                # labels = torch.tensor([0 if y == 0 else 1 for y in labels])
+                feature.append(x)
+                ood_id.append(torch.full(labels.shape, 0))
+                y.append(labels)
+        feature = torch.cat(feature)
+        y = torch.cat(y).cpu()
+        ood_id = torch.cat(ood_id).cpu()
+        pred = dec.cluster(feature).max(1)[0].cpu().numpy()
+        feature = feature.cpu()
+        # pred_tmp = map_clusters_to_labels(y_tmp, pred_tmp)
 
         print('save csv ...')
         feature_names = [f"f_{i}" for i in range(feature.shape[1])]
@@ -98,7 +79,7 @@ def eval_DEC(name, OOD_ds, out_dir, test_ds=None, far_OOD=None):
         df['real_label'] = y
         df['pred'] = pred
         df['OOD'] = ood_id
-
+        print(np.unique(df.real_label, return_counts=True))
         df.to_csv(out_dir + f'/{name}_result_test.csv', index=False)
 
 
@@ -112,80 +93,51 @@ def show_DT_result(model, X_test, y_test, name):
     disp = ConfusionMatrixDisplay(confusion_matrix=cm)
     disp.plot()
     plt.savefig(f"{name}_OOD_ID.png")
-    not_classify_list = ['MNIST', 'faschion', 'cifar10', 'roman']
-    cyber = all(substring not in name for substring in not_classify_list)
-    if cyber:
-        ood_indices = np.where(ood_predictions == 1)[0]
-        id_indices = np.where(ood_predictions == 0)[0]
 
-        y_pred = model.estimators_[0].predict(X_test)
-        y_real = y_test['real_label']
-        accuracy_all = accuracy_score(y_real, y_pred)
-        print(f'Accuracy on all examples: {accuracy_all}')
+    ood_indices = np.where(ood_predictions == 1)[0]
+    id_indices = np.where(ood_predictions == 0)[0]
+
+    y_pred = model.estimators_[0].predict(X_test)
+    y_real = y_test['real_label']
+    accuracy_all = accuracy_score(y_real, y_pred)
+    print(f'Accuracy on all examples: {accuracy_all}')
+    if max(y_real) == 1:
+        f1_all = f1_score(y_real, y_pred)
+        print(f'F1-score on all examples: {f1_all}')
+    cm = confusion_matrix(y_real, y_pred)
+    disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+    disp.plot()
+    plt.savefig(f"{name}_all.png")
+
+    df_ood = X_test.iloc[ood_indices]
+    if len(df_ood) > 0:
+        y_real_ood = y_test.iloc[ood_indices].real_label
+        y_pred_ood = model.estimators_[0].predict(df_ood)
+        accuracy_ood = accuracy_score(y_real_ood, y_pred_ood)
+        print(f'Accuracy on OOD examples: {accuracy_ood}')
         if max(y_real) == 1:
-            f1_all = f1_score(y_real, y_pred)
-            print(f'F1-score on all examples: {f1_all}')
-        cm = confusion_matrix(y_real, y_pred)
+            f1_ood = f1_score(y_real_ood, y_pred_ood)
+            print(f'F1-score on OOD examples: {f1_ood}')
+        cm = confusion_matrix(y_real_ood, y_pred_ood)
         disp = ConfusionMatrixDisplay(confusion_matrix=cm)
         disp.plot()
-        plt.savefig(f"{name}_all.png")
+        plt.savefig(f"{name}_OOD.png")
+    df_id = X_test.iloc[id_indices]
+    if len(df_id) > 0:
+        y_real_id = y_test.iloc[id_indices].real_label
+        y_pred_id = model.estimators_[0].predict(df_id)
+        accuracy_id = accuracy_score(y_real_id, y_pred_id)
+        print(f'Accuracy on ID examples: {accuracy_id}')
+        if max(y_real) == 1:
+            f1_id = f1_score(y_real_id, y_pred_id)
+            print(f'F1-score on ID examples: {f1_id}')
+        cm = confusion_matrix(y_real_id, y_pred_id)
+        disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+        disp.plot()
+        plt.savefig(f"{name}_ID.png")
+    plt.close("all")
+    return accuracy_all, f1_all
 
-        df_ood = X_test.iloc[ood_indices]
-        if len(df_ood) > 0:
-            y_real_ood = y_test.iloc[ood_indices].real_label
-            y_pred_ood = model.estimators_[0].predict(df_ood)
-            accuracy_ood = accuracy_score(y_real_ood, y_pred_ood)
-            print(f'Accuracy on OOD examples: {accuracy_ood}')
-            if max(y_real) == 1:
-                f1_ood = f1_score(y_real_ood, y_pred_ood)
-                print(f'F1-score on OOD examples: {f1_ood}')
-            cm = confusion_matrix(y_real_ood, y_pred_ood)
-            disp = ConfusionMatrixDisplay(confusion_matrix=cm)
-            disp.plot()
-            plt.savefig(f"{name}_OOD.png")
-        df_id = X_test.iloc[id_indices]
-        if len(df_id) > 0:
-            y_real_id = y_test.iloc[id_indices].real_label
-            y_pred_id = model.estimators_[0].predict(df_id)
-            accuracy_id = accuracy_score(y_real_id, y_pred_id)
-            print(f'Accuracy on ID examples: {accuracy_id}')
-            if max(y_real) == 1:
-                f1_id = f1_score(y_real_id, y_pred_id)
-                print(f'F1-score on ID examples: {f1_id}')
-            cm = confusion_matrix(y_real_id, y_pred_id)
-            disp = ConfusionMatrixDisplay(confusion_matrix=cm)
-            disp.plot()
-            plt.savefig(f"{name}_ID.png")
-    else:
-        y_real = y_test['real_label']
-        id_indices = np.where(ood_predictions == 0)[0]
-        df_id = X_test[id_indices]
-        if len(df_id) > 0:
-            y_real_id = y_real[id_indices]
-            y_pred_id = y_test[id_indices].pred
-            accuracy_id = accuracy_score(y_real_id, y_pred_id)
-            print(f'Accuracy on ID classified examples: {accuracy_id}')
-            if max(y_real) == 1:
-                f1_id = f1_score(y_real_id, y_pred_id)
-                print(f'F1-score on ID classified examples: {f1_id}')
-            cm = confusion_matrix(y_real_id, y_pred_id)
-            disp = ConfusionMatrixDisplay(confusion_matrix=cm)
-            disp.plot()
-            plt.savefig(f"{name}_ID_classified.png")
-        id_indices = np.where(y_test['OOD'] == 0)[0]
-        df_id = X_test[id_indices]
-        if len(df_id) > 0:
-            y_real_id = y_test[id_indices].real_label
-            y_pred_id = y_test[id_indices].pred
-            accuracy_id = accuracy_score(y_real_id, y_pred_id)
-            print(f'Accuracy on ID real examples: {accuracy_id}')
-            if max(y_real) == 1:
-                f1_id = f1_score(y_real_id, y_pred_id)
-                print(f'F1-score on ID real examples: {f1_id}')
-            cm = confusion_matrix(y_real_id, y_pred_id)
-            disp = ConfusionMatrixDisplay(confusion_matrix=cm)
-            disp.plot()
-            plt.savefig(f"{name}_ID_real.png")
 
 
 def show_KNN_result(model, X_test, y_test, name):

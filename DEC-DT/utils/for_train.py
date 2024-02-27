@@ -27,7 +27,7 @@ def set_data_plot(tr_ds, test_ds, device):
 
     # select 100 sample per class
     tr_x, tr_y = [], []
-    count = torch.zeros(10, dtype=torch.int)
+    count = torch.zeros(15, dtype=torch.int)
     for batch in tr_ds:
         for data, label in zip(*batch):
             if count[label] < 100:
@@ -38,7 +38,7 @@ def set_data_plot(tr_ds, test_ds, device):
 
     # select 100 sample per class
     test_x, test_y = [], []
-    count = torch.zeros(10, dtype=torch.int)
+    count = torch.zeros(15, dtype=torch.int)
     if test_ds:
         for batch in test_ds:
             for data, label in zip(*batch):
@@ -126,7 +126,7 @@ def pretrain(model, opt, ds, device, epochs, save_dir):
         print(f'lr: {opt.param_groups[0]["lr"]}')
 
 
-def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1):
+def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, label_name='Benign'):
     print('begin train DEC ...')
 
     loss_fn_kld = nn.KLDivLoss(reduction='batchmean')
@@ -140,10 +140,11 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1):
         closs = 0.
         kloss = 0.
         clusterloss = 0.
-        for i, (x, y) in enumerate(ds, 1):
+        for i, (x, labels) in enumerate(ds, 1):
             opt.zero_grad()
             x = x.to(device)
-            y = y.to(device)
+            labels = labels.to(device)
+            y = torch.tensor([0 if y == label_name else 1 for y in labels])
             q = model(x)
 
             # kl divergence
@@ -157,7 +158,7 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1):
             loss_cluster = beta * 1 / centroid_distances
 
             # classification loss
-            y = nn.functional.one_hot(y, num_classes=num_clusters).float()
+            y = nn.functional.one_hot(y, num_classes=num_clusters).float().to(device)
             # pred = q
             # pred = map_clusters_to_labels(y, pred)
             loss_cls = omega * torch.nn.functional.cross_entropy(y, q)
@@ -193,7 +194,7 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1):
                    "accuracy": acc_cluster})
         if epoch % 5 == 0:
             plot(model, save_dir, 'train', epoch)
-            torch.save(model, f'{save_dir}/DEC.pt')
+    torch.save(model, f'{save_dir}/DEC.pt')
 
     df = pd.DataFrame(zip(range(1, epoch + 1), loss_h.history, acc_cluster_h.history),
                       columns=['epoch', 'loss', 'acc_cluster'])

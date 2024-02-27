@@ -16,7 +16,7 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1):
     # train autoencoder
     t0 = time()
     if arg.pre_epoch > 0:
-        ae = AutoEncoder(arg.input_dim).to(device)
+        ae = AutoEncoder(1500).to(device)
         print(f'\nAE param: {sum(p.numel() for p in ae.parameters()) / 1e6:.2f} M')
         opt = AdamW(ae.parameters())
         pretrain(ae, opt, tr_ds, device, arg.pre_epoch, output_dir)
