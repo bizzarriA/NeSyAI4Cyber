@@ -1,52 +1,57 @@
 import pandas as pd
 from sklearn.model_selection import train_test_split
-import numpy as np
+from imblearn.under_sampling import RandomUnderSampler
+
 # Read the dataset in chunks
-file_path = 'dataset/CICIDS2017/CICIDS2017_payload_matched.csv'
-chunk_size = 100000
-nchunk = 6647756//chunk_size + 1
-chunks = pd.read_csv(file_path, chunksize=chunk_size)
-
-# Initialize DataFrames for training, validation, test, and OOD
-train_data = pd.DataFrame()
-val_data = pd.DataFrame()
-test_data = pd.DataFrame()
-ood_data = pd.DataFrame()
-
-# Specify classes to exclude from training and OOD test
+file_path = '../../dataset/CICIDS2017/CICIDS2017_payload_matched.csv'
 classes = ['BENIGN',
-           'Bot',
-           'DDoS',                          # DT train
-           'DoS GoldenEye',                 # DT train
-           'DoS Hulk',
-           'DoS Slowhttptest',
-           'DoS slowloris',                 # DT train
-           'FTP-Patator',                   # ood
-           'Heartbleed',
-           'Infiltration',                  # ood
-           'PortScan',
-           'SSH-Patator',                   # ood
-           'Web Attack – Brute Force',
-           'Web Attack – Sql Injection',
-           'Web Attack – XSS']
-ood_classes = [11, 9, 7, 6, 3, 2]
-# Process chunks and split the data
-for i, chunk in enumerate(chunks):
-    print(f"{i}/{nchunk}", end='\r')
-    # Exclude OOD from training and test
-    chunk['label'] = chunk['label'].apply(lambda x: classes.index(x))
-    ood_chunk = chunk[chunk['label'].isin(ood_classes)]
-    id_chunk = chunk[~chunk['label'].isin(ood_classes)]
-    if len(id_chunk) > 0:
-        # Split into training, validation, test
-        train_chunk, test_chunk = train_test_split(id_chunk, test_size=0.3, random_state=42, stratify=id_chunk.label)
-        train_chunk, val_chunk = train_test_split(train_chunk, test_size=0.2, random_state=42, stratify=train_chunk.label)
+               'Bot',
+               'DDoS',                          # DT train
+               'DoS GoldenEye',                 # DT train
+               'DoS Hulk',
+               'DoS Slowhttptest',
+               'DoS slowloris',                 # DT train
+               'FTP-Patator',                   # ood
+               'Heartbleed',
+               'Infiltration',                  # ood
+               'PortScan',
+               'SSH-Patator',                   # ood
+               'Web Attack – Brute Force',
+               'Web Attack – Sql Injection',
+               'Web Attack – XSS']
 
-        # Concatenate chunks to respective DataFrames
-        train_data = pd.concat([train_data, train_chunk], ignore_index=True)
-        val_data = pd.concat([val_data, val_chunk], ignore_index=True)
-        test_data = pd.concat([test_data, test_chunk], ignore_index=True)
-    ood_data = pd.concat([ood_data, ood_chunk], ignore_index=True)
+df = pd.read_csv(file_path)
+dict = {
+    "BENIGN": 134165,
+    "DoS Hulk": 41283,
+    "DDoS": 618544,
+    "SSH-Patator": 181147,
+    "FTP-Patator": 110636,
+    "Infiltration": 41725,
+    "Heartbleed": 41283,
+    "DoS GoldenEye": 34293,
+    "Web Attack – Brute Force": 28920,
+    "DoS slowloris": 20877,
+    "DoS Slowhttptest": 9778,
+    "Web Attack – XSS": 6767,
+    "Bot": 5143,
+    "PortScan": 946,
+    "Web Attack – Sql Injection": 45,
+}
+ood_classes = [11, 9, 7, 6, 3, 2]
+rus = RandomUnderSampler(random_state=42, sampling_strategy=dict)
+X_res, y_res = rus.fit_resample(df.loc[:, df.columns != "label"], df.loc[:, "label"])
+X_res["attack_cat"] = y_res
+df_reduced = X_res
+df_reduced['label'] = df_reduced['label'].apply(lambda x: classes.index(x))
+ood_data = df_reduced[df_reduced['label'].isin(ood_classes)]
+id_df = df_reduced[~df_reduced['label'].isin(ood_classes)]
+
+# Split into training, validation, test
+train_data, test_data = train_test_split(id_df, test_size=0.3, random_state=42, stratify=id_df.label)
+train_data, val_data = train_test_split(train_data, test_size=0.2, random_state=42,
+                                          stratify=train_data.label)
+
 
 train_data = train_data.sample(frac=1, random_state=42)
 train_data.to_csv('dataset/CICIDS2017/payload_train.csv')

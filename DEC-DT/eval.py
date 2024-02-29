@@ -83,60 +83,19 @@ def eval_DEC(name, OOD_ds, out_dir, test_ds=None, label_name=None):
         df.to_csv(out_dir + f'/{name}_result_test.csv', index=False)
 
 
-def show_DT_result(model, X_test, y_test, name):
-    ood_predictions = model.estimators_[1].predict(X_test)
-    ood_real = y_test['OOD']
-    print("Accuracy detection OOD vs ID: ", accuracy_score(ood_real, ood_predictions))
-    print("F1-score detection OOD vs ID: ", f1_score(ood_real, ood_predictions))
-    cm = confusion_matrix(ood_real, ood_predictions)
+def show_DT_result(model, X_test, y_test, name, threshold=0.5):
+    threshold = threshold
+    y_probabilities = model.predict_proba(X_test)[:, 1]
+    preds = [0 if prob < threshold else 1 for prob in y_probabilities]
+    print("Accuracy detection OOD vs ID: ", accuracy_score(y_test, preds))
+    print("F1-score detection OOD vs ID: ", f1_score(y_test, preds))
+    cm = confusion_matrix(y_test, preds)
     # cm = cm / cm.sum()
     disp = ConfusionMatrixDisplay(confusion_matrix=cm)
     disp.plot()
     plt.savefig(f"{name}_OOD_ID.png")
 
-    ood_indices = np.where(ood_predictions == 1)[0]
-    id_indices = np.where(ood_predictions == 0)[0]
 
-    y_pred = model.estimators_[0].predict(X_test)
-    y_real = y_test['real_label']
-    accuracy_all = accuracy_score(y_real, y_pred)
-    print(f'Accuracy on all examples: {accuracy_all}')
-    if max(y_real) == 1:
-        f1_all = f1_score(y_real, y_pred)
-        print(f'F1-score on all examples: {f1_all}')
-    cm = confusion_matrix(y_real, y_pred)
-    disp = ConfusionMatrixDisplay(confusion_matrix=cm)
-    disp.plot()
-    plt.savefig(f"{name}_all.png")
-
-    df_ood = X_test.iloc[ood_indices]
-    if len(df_ood) > 0:
-        y_real_ood = y_test.iloc[ood_indices].real_label
-        y_pred_ood = model.estimators_[0].predict(df_ood)
-        accuracy_ood = accuracy_score(y_real_ood, y_pred_ood)
-        print(f'Accuracy on OOD examples: {accuracy_ood}')
-        if max(y_real) == 1:
-            f1_ood = f1_score(y_real_ood, y_pred_ood)
-            print(f'F1-score on OOD examples: {f1_ood}')
-        cm = confusion_matrix(y_real_ood, y_pred_ood)
-        disp = ConfusionMatrixDisplay(confusion_matrix=cm)
-        disp.plot()
-        plt.savefig(f"{name}_OOD.png")
-    df_id = X_test.iloc[id_indices]
-    if len(df_id) > 0:
-        y_real_id = y_test.iloc[id_indices].real_label
-        y_pred_id = model.estimators_[0].predict(df_id)
-        accuracy_id = accuracy_score(y_real_id, y_pred_id)
-        print(f'Accuracy on ID examples: {accuracy_id}')
-        if max(y_real) == 1:
-            f1_id = f1_score(y_real_id, y_pred_id)
-            print(f'F1-score on ID examples: {f1_id}')
-        cm = confusion_matrix(y_real_id, y_pred_id)
-        disp = ConfusionMatrixDisplay(confusion_matrix=cm)
-        disp.plot()
-        plt.savefig(f"{name}_ID.png")
-    plt.close("all")
-    return accuracy_all, f1_all
 
 
 

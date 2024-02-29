@@ -91,7 +91,7 @@ def map_clusters_to_labels(true_labels, predicted_clusters):
     return mapped_labels
 
 
-def pretrain(model, opt, ds, device, epochs, save_dir):
+def pretrain(model, opt, ds, device, epochs, save_dir, is_wandb=True):
     print('begin train AutoEncoder ...')
     loss_fn = nn.MSELoss()
     n_sample, n_batch = len(ds.dataset), len(ds)
@@ -120,13 +120,13 @@ def pretrain(model, opt, ds, device, epochs, save_dir):
             torch.save(model, f'{save_dir}/fine_tune_AE.pt')
         # if epoch % 10 == 0:
         #     plot_rec(model, x, save_dir, epoch)
-
-        wandb.log({"loss_AE": loss.item()})
+        if is_wandb:
+            wandb.log({"loss_AE": loss.item()})
         print(f'loss : {loss.item():.4f}  min loss : {loss_h.best.item():.4f}')
         print(f'lr: {opt.param_groups[0]["lr"]}')
 
 
-def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, label_name='Benign'):
+def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, label_name='Benign', is_wandb=True):
     print('begin train DEC ...')
 
     loss_fn_kld = nn.KLDivLoss(reduction='batchmean')
@@ -187,11 +187,12 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, la
         print(f'lr: {opt.param_groups[0]["lr"]}')
         if acc_cluster_h.better:
             torch.save(model, f'{save_dir}/DEC_{epoch}_best_acc.pt')
-        wandb.log({"loss": loss.item(),
-                   "loss_kl": kloss / n_batch,
-                   "loss_cont": clusterloss / n_batch,
-                   "loss_class": closs / n_batch,
-                   "accuracy": acc_cluster})
+        if is_wandb:
+            wandb.log({"loss": loss.item(),
+                       "loss_kl": kloss / n_batch,
+                       "loss_cont": clusterloss / n_batch,
+                       "loss_class": closs / n_batch,
+                       "accuracy": acc_cluster})
         if epoch % 5 == 0:
             plot(model, save_dir, 'train', epoch)
     torch.save(model, f'{save_dir}/DEC.pt')

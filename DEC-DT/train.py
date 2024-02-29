@@ -8,7 +8,7 @@ from utils import (set_data_plot, plot, print_cm,
                    pretrain, train, get_initial_center,
                    accuracy)
 
-def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1):
+def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1, is_wandb=True):
 
     # for visualize
     set_data_plot(tr_ds, val_ds, device)
@@ -19,7 +19,7 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1):
         ae = AutoEncoder(1500).to(device)
         print(f'\nAE param: {sum(p.numel() for p in ae.parameters()) / 1e6:.2f} M')
         opt = AdamW(ae.parameters())
-        pretrain(ae, opt, tr_ds, device, arg.pre_epoch, output_dir)
+        pretrain(ae, opt, tr_ds, device, arg.pre_epoch, output_dir, is_wandb=is_wandb)
     t1 = time()
 
     # initial center
@@ -30,12 +30,12 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1):
 
     # train dec
     print('\nload the best encoder and build DEC ...')
-    ae = torch.load(f'{output_dir}/fine_tune_AE.pt', device)
+    # ae = torch.load(f'{output_dir}/fine_tune_AE.pt', device)
     dec = DEC(ae.encoder, center, alpha=1).to(device)
     print(f'DEC param: {sum(p.numel() for p in dec.parameters()) / 1e6:.2f} M')
     opt = SGD(dec.parameters(), 0.01, 0.9, nesterov=True)
     t4 = time()
-    train(dec, opt, tr_ds, device, arg.epoch, output_dir, alpha, beta, omega)
+    train(dec, opt, tr_ds, device, arg.epoch, output_dir, alpha, beta, omega, is_wandb=is_wandb)
     t5 = time()
 
     print()

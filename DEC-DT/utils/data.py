@@ -65,7 +65,9 @@ class ChunkedDataset(IterableDataset):
 
 def filter_columns(df):
     selected_columns = [col for col in df.columns if col.startswith("payload_byte_") or col == "label"]
-    return df[selected_columns]
+    df = df[selected_columns]
+
+    return df
 
 
 def load_cyber(csv_path, batch_size, num_worker=4, low_mem=False, frac=1):
