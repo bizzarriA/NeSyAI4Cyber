@@ -43,3 +43,19 @@ def evalXG(bst, X_test, y_test, index=None, threshold=0.5, name='test'):
     disp.plot()
     plt.savefig(f"{name}_OOD.png")
     return preds
+
+
+def eval_LoOP(y_test, y_probabilities, threshold=0.5, name='test'):
+    preds = [0 if prob < threshold else 1 for prob in y_probabilities]
+    print(f"\tthreshold:{threshold}")
+    print(f"\tacc: {accuracy_score(y_test, preds)}")
+    print(f"\tf1-score: {f1_score(y_test, preds)}")
+    # n_class = len(np.unique(y_test))
+    # # if n_class > 1:
+    # #     print(f"\tAUROC: {roc_auc_score(y_test, y_probabilities)}")
+    cm = confusion_matrix(y_test, preds)
+    print(f"\tconfusion matrix: \n{cm}")
+    disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+    disp.plot()
+    plt.savefig(f"{name}_OOD.png")
+    return preds

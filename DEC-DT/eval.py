@@ -10,6 +10,7 @@ from sklearn.tree import _tree
 import matplotlib.pyplot as plt
 import matplotlib
 
+from utils import accuracy
 matplotlib.rcParams.update({'font.size': 16})
 
 from scipy.optimize import linear_sum_assignment
@@ -44,21 +45,22 @@ def eval_DEC(name, OOD_ds, out_dir, test_ds=None, label_name=None):
     print('Evaluate ...')
     print('*' * 50)
     dec.eval()
-    feature, y, ood_id, pred = [], [], [], []
+    feature, y, ood_id, pred, ids = [], [], [], [], []
     with torch.no_grad():
         for batch in OOD_ds:
-            data, labels = batch
+            data, labels, id = batch
             data = data.to(device)
             x = dec.encoder(data)
             feature.append(x)
             labels = labels.to(device)
+            ids.append(id)
             if label_name:
                 labels = torch.tensor([0 if y == label_name else 1 for y in labels])
             ood_id.append(torch.full(labels.shape, 1))
             y.append(labels)
         if test_ds is not None:
             for batch in test_ds:
-                data, labels = batch
+                data, labels, id = batch
                 data = data.to(device)
                 x = dec.encoder(data)
                 labels = labels.to(device)
@@ -66,10 +68,12 @@ def eval_DEC(name, OOD_ds, out_dir, test_ds=None, label_name=None):
                 feature.append(x)
                 ood_id.append(torch.full(labels.shape, 0))
                 y.append(labels)
+                ids.append(id)
         feature = torch.cat(feature)
         y = torch.cat(y).cpu()
+        ids = torch.cat(ids).cpu()
         ood_id = torch.cat(ood_id).cpu()
-        pred = dec.cluster(feature).max(1)[0].cpu().numpy()
+        pred = dec.cluster(feature)[:, 1].cpu().numpy()
         feature = feature.cpu()
         # pred_tmp = map_clusters_to_labels(y_tmp, pred_tmp)
 
@@ -79,6 +83,7 @@ def eval_DEC(name, OOD_ds, out_dir, test_ds=None, label_name=None):
         df['real_label'] = y
         df['pred'] = pred
         df['OOD'] = ood_id
+        df['unique_id'] = ids
         print(np.unique(df.real_label, return_counts=True))
         df.to_csv(out_dir + f'/{name}_result_test.csv', index=False)
 

@@ -5,7 +5,7 @@ FROM python:3.8
 
 WORKDIR /mnt/mydata
 ENV PYTHONPATH="${PYTHONPATH}:/mnt/mydata/"
-# ENV WANDB_API_KEY= INSERT YOUR WANDB KEY
+ENV WANDB_API_KEY="INSERT_YOUR_WANDB_KEY"
 # Our base image happens to be Debian-based, so it uses apt-get as its system package manager
 # Use RUN to install Python packages (numpy and scipy) via pip, Python's package manager
 RUN pip3 install xgboost wandb matplotlib numpy pandas scipy scikit-learn torch torchvision tqdm openpyxl

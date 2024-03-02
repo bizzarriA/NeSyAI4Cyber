@@ -1,6 +1,6 @@
 from sklearn.cluster import KMeans
 from sklearn.manifold import TSNE
-from sklearn.metrics import confusion_matrix
+from sklearn.metrics import confusion_matrix, silhouette_score
 from matplotlib import pyplot as plt
 import pandas as pd
 
@@ -8,6 +8,7 @@ import torch
 from torch import nn
 from torch.nn import Parameter
 import torch.nn.functional as F
+from tqdm import tqdm
 
 from .nn import get_p
 from .for_eval import accuracy
@@ -29,7 +30,7 @@ def set_data_plot(tr_ds, test_ds, device):
     tr_x, tr_y = [], []
     count = torch.zeros(15, dtype=torch.int)
     for batch in tr_ds:
-        for data, label in zip(*batch):
+        for data, label, id in zip(*batch):
             if count[label] < 100:
                 tr_x.append(data[None])
                 tr_y.append(label[None])
@@ -41,7 +42,7 @@ def set_data_plot(tr_ds, test_ds, device):
     count = torch.zeros(15, dtype=torch.int)
     if test_ds:
         for batch in test_ds:
-            for data, label in zip(*batch):
+            for data, label, _ in zip(*batch):
                 if count[label] < 100:
                     test_x.append(data[None])
                     test_y.append(label[None])
@@ -59,11 +60,60 @@ def get_initial_center(model, ds, device, n_cluster):
     model.eval()
     with torch.no_grad():
         feature = []
-        for x, _ in ds:
+        for x, _, _ in ds:
             x = x.to(device)
             feature.append(model.encoder(x).cpu())
 
     kmeans = KMeans(n_cluster).fit(torch.cat(feature).numpy())
+    center = Parameter(torch.tensor(kmeans.cluster_centers_,
+                                    device=device,
+                                    dtype=torch.float))
+
+    return center
+
+
+def get_best_initial_center(model, ds, device, max_cluster):
+    print('\nbegin fit kmeans++ to get initial cluster centroids using silhouette score ...')
+
+    model.eval()
+    with torch.no_grad():
+        feature = []
+        i = 0
+        for x, _, _ in ds:
+            x = x.to(device)
+            feature.append(model.encoder(x).cpu())
+            if i == len(ds):
+                break
+
+    feature_tensor = torch.cat(feature).numpy()
+
+    # Calcola il Silhouette Score per vari numeri di cluster
+    max_cluster = 10  # Modifica questo valore in base alle tue esigenze
+    silhouette_scores = []
+
+    for n_clusters in tqdm(range(2, max_cluster + 1)):
+        kmeans = KMeans(n_clusters=n_clusters).fit(feature_tensor)
+        labels = kmeans.labels_
+        score = silhouette_score(feature_tensor, labels)
+        silhouette_scores.append(score)
+
+    # Trova il miglior numero di cluster
+    best_n_clusters = np.argmax(silhouette_scores) + 2  # Aggiungi 2 perché abbiamo iniziato da 2 cluster
+
+    print(
+        f"the best number of cluster is {best_n_clusters} with Silhouette Score of {silhouette_scores[best_n_clusters - 2]}")
+
+    # Traccia il grafico di Silhouette Score
+    plt.figure(figsize=(10, 6))
+    plt.plot(range(2, max_cluster + 1), silhouette_scores, marker='o')
+    plt.title('Silhouette Score per numero di cluster')
+    plt.xlabel('Numero di cluster')
+    plt.ylabel('Silhouette Score')
+    plt.savefig('silhouette_score.png')
+
+    # Utilizza il miglior numero di cluster per la tua analisi
+    kmeans = KMeans(n_clusters=best_n_clusters).fit(feature_tensor)
+
     center = Parameter(torch.tensor(kmeans.cluster_centers_,
                                     device=device,
                                     dtype=torch.float))
@@ -103,7 +153,7 @@ def pretrain(model, opt, ds, device, epochs, save_dir, is_wandb=True):
         print(f'\nEpoch {epoch}:')
         print('-' * 10)
         loss = 0.
-        for i, (x, y) in enumerate(ds, 1):
+        for i, (x, y, _) in enumerate(ds, 1):
             opt.zero_grad()
             x = x.to(device)
             _, gen = model(x)
@@ -140,7 +190,7 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, la
         closs = 0.
         kloss = 0.
         clusterloss = 0.
-        for i, (x, labels) in enumerate(ds, 1):
+        for i, (x, labels, _) in enumerate(ds, 1):
             opt.zero_grad()
             x = x.to(device)
             labels = labels.to(device)
@@ -154,7 +204,7 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, la
             centroids = model.cluster.center
             num_clusters = len(centroids)
             centroid_distances = torch.sum(torch.cdist(centroids, centroids, p=num_clusters)) / (
-                        num_clusters * (num_clusters - 1))
+                    num_clusters * (num_clusters - 1))
             loss_cluster = beta * 1 / centroid_distances
 
             # classification loss
@@ -177,7 +227,7 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, la
         loss_h.add(loss)
         print(f'loss : {loss:.4f}  min loss : {loss_h.best:.4f} = ')
         print(
-            f'class loss : {closs/n_batch:.4f} + \n'
+            f'class loss : {closs / n_batch:.4f} + \n'
             f'KL loss : {kloss / n_batch:.4f} + \n'
             f'cluster Loss: {clusterloss / n_batch:.4f}'
         )

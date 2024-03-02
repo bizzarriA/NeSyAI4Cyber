@@ -2,16 +2,14 @@ import pandas as pd
 import os
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.model_selection import train_test_split
-from sklearn.multioutput import MultiOutputClassifier
-import joblib
-from matplotlib import pyplot as plt
-import numpy as np
-
-from eval import show_DT_result, get_rule
-from XGBoost import evalXG
+from XGBoost import evalXG, eval_LoOP
 from xgboost import XGBClassifier
 import argparse
-
+from sklearn.preprocessing import LabelEncoder
+import numpy as np
+from tqdm import tqdm
+from sklearn.neighbors import NearestNeighbors
+from sklearn.cluster import DBSCAN
 
 def get_arg():
     parser = argparse.ArgumentParser()
@@ -34,7 +32,7 @@ def preprocess_data(df, remove, UNSW=None):
     # Convert labels to binary in df_train and df_c using loc
     df_train.loc[:, 'real_label'] = df_train['real_label'].apply(lambda label: 0 if label == 0 else 1)
     df_c.loc[:, 'real_label'] = df_c['real_label'].apply(lambda label: 0 if label == 0 else 1)
-
+    df_c = df_c.sample(frac=0.01)
     X = df_train[feature_name]
     y = df_train[target_name]
 
@@ -47,10 +45,10 @@ def preprocess_data(df, remove, UNSW=None):
     X_c = pd.concat([df_c[feature_name], X_test[y_test['OOD'] == 0].sample(n=len(df_c))])
     y_c = pd.concat([df_c[target_name], y_test[y_test['OOD'] == 0].sample(n=len(df_c))])
 
-    return X_train, y_train, X_c, y_c
+    return X_train, y_train, X_c, y_c, X_test, y_test
 
 
-def train_decision_tree(X_train, y_train, X_c, y_c):
+def train_decision_tree(X_train, y_train, X_c, y_c, X_test, y_test):
     # Define multi-output DT classifier
     tree_classifier = DecisionTreeClassifier()
     tree_classifier.fit(X_train, y_train)
@@ -64,9 +62,9 @@ def train_decision_tree(X_train, y_train, X_c, y_c):
     evalXG(tree_classifier, X_c, y_c, name=exp_dir + "/DT_test_set_")
 
 
-def train_xgboost(X_train, y_train, X_c, y_c):
+def train_xgboost(X_train, y_train, X_c, y_c, X_test, y_test):
     bst_ood = XGBClassifier(n_estimators=2, max_depth=2, learning_rate=1, objective='binary:logistic')
-    bst_ood.fit(X_train, y_train['OOD'])
+    bst_ood.fit(X_train, y_train)
 
     # print('*' * 50)
     # print('OOD all cicids2017 test set:')
@@ -76,17 +74,91 @@ def train_xgboost(X_train, y_train, X_c, y_c):
     evalXG(bst_ood, X_c, y_c, threshold=0.5, name=exp_dir + "/XG_zero_days_")
 
 
+def calculate_intra_cluster_distances(point, X, labels, cluster_label):
+    # Trova gli indici dei punti nello stesso cluster
+    cluster_indices = np.where(np.array(labels) == cluster_label)[0]
+
+    # Calcola le distanze tra il punto e gli altri punti nello stesso cluster
+    distances = np.linalg.norm(np.array(X)[cluster_indices] - np.array(point), axis=1)
+
+    return distances
+
+def calculate_lof(X, labels, k, threshold):
+
+    clustering = DBSCAN(eps=0.5, min_samples=k)
+    labels = clustering.fit_predict(X)
+
+    # neigh = NearestNeighbors(n_neighbors=k)
+    # neigh.fit(X)
+    # distances, _ = neigh.kneighbors(X)
+
+    lof_values = []
+
+    for i, (_, x) in enumerate(X.iterrows()):
+        distances = calculate_intra_cluster_distances(x, X, labels, labels[i])
+        avg_distance = np.mean(distances)
+        lof = 1.0 / (avg_distance ** k)
+        lof_values.append(lof)
+
+    lof_values = np.array(lof_values)
+    lof_values = (lof_values - np.min(lof_values)) / (np.max(lof_values) - np.min(lof_values))
+
+    outliers = X[lof_values > threshold]
+
+    return lof_values, outliers
+
+
+
 if __name__ == "__main__":
     arg = get_arg()
     exp_dir = os.path.join(arg.save_dir, arg.name)
 
-    DT = True
-    xg = True
+    DT = False
+    xg = False
+    do_UNSW = False
+    LoOP = True
 
-    df = pd.read_csv(os.path.join(exp_dir, f'{arg.name}_result_test.csv'))
+    netflow_column = ['sport', 'dsport', 'protocol_m',
+                      'stime_flow', 'duration', 'Total Fwd Packets', 'Total Backward Packets',
+                      'Total Length of Fwd Packets', 'Total Length of Bwd Packets',
+                      'Fwd Packet Length Max', 'Fwd Packet Length Min',
+                      'Fwd Packet Length Mean', 'Fwd Packet Length Std',
+                      'Bwd Packet Length Max', 'Bwd Packet Length Min',
+                      'Bwd Packet Length Mean', 'Bwd Packet Length Std', 'Flow Bytes/s',
+                      'Flow Packets/s', 'Flow IAT Mean', 'Flow IAT Std', 'Flow IAT Max',
+                      'Flow IAT Min', 'Fwd IAT Total', 'Fwd IAT Mean', 'Fwd IAT Std',
+                      'Fwd IAT Max', 'Fwd IAT Min', 'Bwd IAT Total', 'Bwd IAT Mean',
+                      'Bwd IAT Std', 'Bwd IAT Max', 'Bwd IAT Min', 'Fwd PSH Flags',
+                      'Bwd PSH Flags', 'Fwd URG Flags', 'Bwd URG Flags', 'Fwd Header Length',
+                      'Bwd Header Length', 'Fwd Packets/s', 'Bwd Packets/s',
+                      'Min Packet Length', 'Max Packet Length', 'Packet Length Mean',
+                      'Packet Length Std', 'Packet Length Variance', 'FIN Flag Count',
+                      'SYN Flag Count', 'RST Flag Count', 'PSH Flag Count', 'ACK Flag Count',
+                      'URG Flag Count', 'CWE Flag Count', 'ECE Flag Count', 'Down/Up Ratio',
+                      'Average Packet Size', 'Avg Fwd Segment Size', 'Avg Bwd Segment Size',
+                      'Fwd Avg Bytes/Bulk', 'Fwd Avg Packets/Bulk', 'Fwd Avg Bulk Rate',
+                      'Bwd Avg Bytes/Bulk', 'Bwd Avg Packets/Bulk', 'Bwd Avg Bulk Rate',
+                      'Subflow Fwd Packets', 'Subflow Fwd Bytes', 'Subflow Bwd Packets',
+                      'Subflow Bwd Bytes', 'Init_Win_bytes_forward',
+                      'Init_Win_bytes_backward', 'act_data_pkt_fwd', 'min_seg_size_forward',
+                      'Active Mean', 'Active Std', 'Active Max', 'Active Min', 'Idle Mean',
+                      'Idle Std', 'Idle Max', 'Idle Min', 'unique_id']
 
-    feature_name = ['f_0', 'f_1', 'f_2', 'f_3', 'f_4', 'f_5', 'f_6', 'f_7', 'f_8', 'f_9', 'f_10', 'f_11', 'pred']
-    target_name = ['OOD']
+    df_payload = pd.read_csv(os.path.join(exp_dir, f'{arg.name}_result_test.csv'))
+    df_netflow = pd.read_csv('../../dataset/CICIDS2017/CICIDS2017_netflow_matched.csv')
+    # Unione dei due DataFrame sulla colonna comune 'unique_id'
+    df = pd.merge(df_payload, df_netflow, on='unique_id', how='left')
+
+    label_encoder = LabelEncoder()
+    column_type = df_netflow.dtypes
+    str_column = column_type[column_type == 'object'].index
+    for col in str_column:
+        df[col] = label_encoder.fit_transform(df[col])
+
+    feature_name = ['f_0', 'f_1', 'f_2', 'f_3', 'f_4', 'f_5', 'f_6', 'f_7', 'f_8', 'f_9', 'f_10', 'f_11']#, 'pred']
+    # feature_name += netflow_column
+    target_name = ['real_label', 'OOD', 'pred']
+    label_classification = ['OOD']
 
     classes = ['BENIGN', 'Bot', 'DDoS', 'DoS GoldenEye', 'DoS Hulk', 'DoS Slowhttptest', 'DoS slowloris',
                'FTP-Patator', 'Heartbleed', 'Infiltration', 'PortScan', 'SSH-Patator', 'Web Attack – Brute Force',
@@ -94,32 +166,48 @@ if __name__ == "__main__":
 
     # Classes to remove
     remove = [11, 9, 7]
+    # remove = [14, 13, 12, 10, 8, 1]
 
     for attack in remove:
         print('*' * 50)
         print(f'Prediction attack {classes[attack]}:')
 
-        X_train, y_train, X_c, y_c = preprocess_data(df, remove)
+        X_train, y_train, X_c, y_c, X_test, y_test = preprocess_data(df, remove)
 
         if DT:
             print('*' * 50)
             print('Decision Tree:')
-            train_decision_tree(X_train, y_train, X_c, y_c)
+            train_decision_tree(X_train, y_train[label_classification], X_c, y_c[label_classification], X_test, y_test[label_classification])
 
         if xg:
             print('*' * 50)
             print('XGboost:')
-            train_xgboost(X_train, y_train, X_c, y_c)
+            train_xgboost(X_train, y_train[label_classification], X_c, y_c[label_classification], X_test, y_test[label_classification])
 
-    df_UNSW = pd.read_csv(os.path.join(exp_dir, 'UNSW_result_test.csv'))
+        if LoOP:
+            # Set parameters
+            k_neighbors = 5
+            outlier_threshold = 0.9
 
-    X_train, y_train, X_c, y_c = preprocess_data(df, remove, df_UNSW)
-    if DT:
-        print('*' * 50)
-        print('Decision Tree:')
-        train_decision_tree(X_train, y_train, X_c, y_c)
+            # Run LoOP algorithm
+            lof_values, outliers = calculate_lof(X_c, y_c['pred'], k_neighbors, outlier_threshold)
+            eval_LoOP(y_c['OOD'], lof_values, threshold=outlier_threshold, name=f'LoOP_{classes[attack]}')
+            # Print results
+            # print("Local Outlier Probabilities:")
+            # print(lof_values)
+            # print("\nDetected Outliers:")
+            # print(detected_outliers)
 
-    if xg:
-        print('*' * 50)
-        print('XGboost:')
-        train_xgboost(X_train, y_train, X_c, y_c)
+    if do_UNSW:
+        df_UNSW = pd.read_csv(os.path.join(exp_dir, 'UNSW_result_test.csv'))
+
+        X_train, y_train, X_c, y_c, _, _ = preprocess_data(df, remove, df_UNSW)
+        if DT:
+            print('*' * 50)
+            print('Decision Tree:')
+            train_decision_tree(X_train, y_train[label_classification], X_c, y_c[label_classification])
+
+        if xg:
+            print('*' * 50)
+            print('XGboost:')
+            train_xgboost(X_train, y_train[label_classification], X_c, y_c[label_classification])
