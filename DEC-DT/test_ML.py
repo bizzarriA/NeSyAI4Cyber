@@ -2,7 +2,7 @@ import pandas as pd
 import os
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.model_selection import train_test_split
-from XGBoost import evalXG, eval_LoOP
+from eval_ML import evalXG, eval_LoOP
 from xgboost import XGBClassifier
 import argparse
 from sklearn.preprocessing import LabelEncoder
@@ -12,6 +12,7 @@ from sklearn.neighbors import NearestNeighbors
 from sklearn.cluster import DBSCAN
 
 def get_arg():
+    # Function to parse command-line arguments using argparse
     parser = argparse.ArgumentParser()
     parser.add_argument('--name', required=True, type=str,
                         help='Name of experiments, must be the same as experiments sub dir')
@@ -22,6 +23,7 @@ def get_arg():
 
 
 def preprocess_data(df, remove, UNSW=None):
+    # Function to preprocess the data, including label conversion, splitting, and combining datasets
     if UNSW is not None:
         df_c = UNSW
         df_train = df
@@ -49,41 +51,50 @@ def preprocess_data(df, remove, UNSW=None):
 
 
 def train_decision_tree(X_train, y_train, X_c, y_c, X_test, y_test):
+    # Function to train a Decision Tree classifier and evaluate on test sets
+
     # Define multi-output DT classifier
     tree_classifier = DecisionTreeClassifier()
     tree_classifier.fit(X_train, y_train)
 
     # Print results
-    # print('*' * 50)
-    # print('OOD all cicids2017 test set:')
-    # evalXG(tree_classifier, X_test, y_test, name=exp_dir + "/DT_zero_days_")
+    print('*' * 50)
+    print('OOD all cicids2017 test set:')
+    evalXG(tree_classifier, X_test, y_test, name=exp_dir + "/DT_zero_days_")
     print('*' * 50)
     print('OOD zero days test set:')
     evalXG(tree_classifier, X_c, y_c, name=exp_dir + "/DT_test_set_")
 
 
 def train_xgboost(X_train, y_train, X_c, y_c, X_test, y_test):
+    # Function to train an XGBoost classifier and evaluate on test sets
+
     bst_ood = XGBClassifier(n_estimators=2, max_depth=2, learning_rate=1, objective='binary:logistic')
     bst_ood.fit(X_train, y_train)
 
-    # print('*' * 50)
-    # print('OOD all cicids2017 test set:')
-    # evalXG(bst_ood, X_test, y_test, threshold=0.5, name=exp_dir + "/XG_test_set_")
+    print('*' * 50)
+    print('OOD all cicids2017 test set:')
+    evalXG(bst_ood, X_test, y_test, threshold=0.5, name=exp_dir + "/XG_test_set_")
     print('*' * 50)
     print('OOD zero days test set:')
     evalXG(bst_ood, X_c, y_c, threshold=0.5, name=exp_dir + "/XG_zero_days_")
 
 
 def calculate_intra_cluster_distances(point, X, labels, cluster_label):
-    # Trova gli indici dei punti nello stesso cluster
+    # Helper function to calculate distances within a cluster for LoOP
+
+    # find all index of same cluster points
     cluster_indices = np.where(np.array(labels) == cluster_label)[0]
 
-    # Calcola le distanze tra il punto e gli altri punti nello stesso cluster
+    # Compute distance between point and other points from same cluster
     distances = np.linalg.norm(np.array(X)[cluster_indices] - np.array(point), axis=1)
 
     return distances
 
+
 def calculate_lof(X, labels, k, threshold):
+    ### WORK IN PROGRESS FUNZION!
+    # Function to calculate Local Outlier Factor (LOF) using DBSCAN for clustering
 
     clustering = DBSCAN(eps=0.5, min_samples=k)
     labels = clustering.fit_predict(X)
@@ -108,17 +119,27 @@ def calculate_lof(X, labels, k, threshold):
     return lof_values, outliers
 
 
-
 if __name__ == "__main__":
+    # Main section of the script
     arg = get_arg()
     exp_dir = os.path.join(arg.save_dir, arg.name)
 
+    # Various flags to control which parts of the code to execute
     DT = False
     xg = False
     do_UNSW = False
+    add_Netflow = False
     LoOP = True
 
-    netflow_column = ['sport', 'dsport', 'protocol_m',
+    # Read data and define feature and target names
+    df_payload = pd.read_csv(os.path.join(exp_dir, f'{arg.name}_result_test.csv'))
+    feature_name = ['f_0', 'f_1', 'f_2', 'f_3', 'f_4', 'f_5', 'f_6', 'f_7', 'f_8', 'f_9', 'f_10', 'f_11']  # , 'pred']
+    target_name = ['real_label', 'OOD', 'pred']
+    label_classification = ['OOD']
+    if add_Netflow:
+        # if you want add NetFlow information
+        df_netflow = pd.read_csv('../../dataset/CICIDS2017/CICIDS2017_netflow_matched.csv')
+        netflow_column = ['sport', 'dsport', 'protocol_m',
                       'stime_flow', 'duration', 'Total Fwd Packets', 'Total Backward Packets',
                       'Total Length of Fwd Packets', 'Total Length of Bwd Packets',
                       'Fwd Packet Length Max', 'Fwd Packet Length Min',
@@ -143,22 +164,17 @@ if __name__ == "__main__":
                       'Init_Win_bytes_backward', 'act_data_pkt_fwd', 'min_seg_size_forward',
                       'Active Mean', 'Active Std', 'Active Max', 'Active Min', 'Idle Mean',
                       'Idle Std', 'Idle Max', 'Idle Min', 'unique_id']
-
-    df_payload = pd.read_csv(os.path.join(exp_dir, f'{arg.name}_result_test.csv'))
-    df_netflow = pd.read_csv('../../dataset/CICIDS2017/CICIDS2017_netflow_matched.csv')
-    # Unione dei due DataFrame sulla colonna comune 'unique_id'
-    df = pd.merge(df_payload, df_netflow, on='unique_id', how='left')
-
-    label_encoder = LabelEncoder()
-    column_type = df_netflow.dtypes
-    str_column = column_type[column_type == 'object'].index
-    for col in str_column:
-        df[col] = label_encoder.fit_transform(df[col])
-
-    feature_name = ['f_0', 'f_1', 'f_2', 'f_3', 'f_4', 'f_5', 'f_6', 'f_7', 'f_8', 'f_9', 'f_10', 'f_11']#, 'pred']
-    # feature_name += netflow_column
-    target_name = ['real_label', 'OOD', 'pred']
-    label_classification = ['OOD']
+        # feature_name += netflow_column
+        # merge two dataframe using 'unique_id'
+        df = pd.merge(df_payload, df_netflow, on='unique_id', how='left')
+        # Encode categorical column
+        label_encoder = LabelEncoder()
+        column_type = df_netflow.dtypes
+        str_column = column_type[column_type == 'object'].index
+        for col in str_column:
+            df[col] = label_encoder.fit_transform(df[col])
+    else:
+        df = df_payload
 
     classes = ['BENIGN', 'Bot', 'DDoS', 'DoS GoldenEye', 'DoS Hulk', 'DoS Slowhttptest', 'DoS slowloris',
                'FTP-Patator', 'Heartbleed', 'Infiltration', 'PortScan', 'SSH-Patator', 'Web Attack – Brute Force',
@@ -169,6 +185,7 @@ if __name__ == "__main__":
     # remove = [14, 13, 12, 10, 8, 1]
 
     for attack in remove:
+        # Loop over attacks to evaluate DT, XGBoost and LoOP
         print('*' * 50)
         print(f'Prediction attack {classes[attack]}:')
 
@@ -192,13 +209,9 @@ if __name__ == "__main__":
             # Run LoOP algorithm
             lof_values, outliers = calculate_lof(X_c, y_c['pred'], k_neighbors, outlier_threshold)
             eval_LoOP(y_c['OOD'], lof_values, threshold=outlier_threshold, name=f'LoOP_{classes[attack]}')
-            # Print results
-            # print("Local Outlier Probabilities:")
-            # print(lof_values)
-            # print("\nDetected Outliers:")
-            # print(detected_outliers)
 
     if do_UNSW:
+        # Optionally, preprocess and evaluate on additional UNSW dataset
         df_UNSW = pd.read_csv(os.path.join(exp_dir, 'UNSW_result_test.csv'))
 
         X_train, y_train, X_c, y_c, _, _ = preprocess_data(df, remove, df_UNSW)

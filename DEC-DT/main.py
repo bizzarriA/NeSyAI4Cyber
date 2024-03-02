@@ -1,5 +1,6 @@
 import warnings
 
+# Ignore warnings for cleaner output
 warnings.filterwarnings("ignore")
 import argparse
 
@@ -12,14 +13,16 @@ import torch
 
 import wandb
 
-
+# Assuming there's a custom utility function
 from utils import load_cyber
-
+# Assuming there's a custom training function
 from train import train_DEC
+# Assuming there's a custom evaluation function
 from eval import eval_DEC
 
 
 def get_arg():
+    # Function to parse command-line arguments using argparse
     arg = argparse.ArgumentParser()
     arg.add_argument('--name', required=True, type=str, help='Name of experiments')
     arg.add_argument('--bs', default=256, type=int, help='batch size')
@@ -35,8 +38,8 @@ def get_arg():
 
 def main():
     def not_ios():
-
-        # Only for my personal use, if I'm on server not on my pc
+        # Helper function to check if the platform is not iOS
+        # I used this flag to print output on file if I'm on server
         system = platform.system()
         return system != 'Darwin'
 
@@ -56,63 +59,47 @@ def main():
         sys.stderr = sys.stdout
     print(f"{arg.name} test for pretrain: {arg.pre_epoch} epochs and train: {arg.epoch} epochs")
 
-
-
     csv_path = 'dataset/CICIDS2017/payload_test.csv'
-    test_ds = load_cyber(csv_path, arg.bs,
-                         num_worker=arg.worker,
-                         )
+    test_ds = load_cyber(csv_path, arg.bs, num_worker=arg.worker)
 
     csv_path = 'dataset/CICIDS2017/zero_day.csv'
-    ood_ds = load_cyber(csv_path, arg.bs,
-                        num_worker=arg.worker,
-                        )
+    ood_ds = load_cyber(csv_path, arg.bs, num_worker=arg.worker)
 
     if not arg.no_train:
         path_train = 'dataset/CICIDS2017/payload_train.csv'
-        tr_ds = load_cyber(path_train, arg.bs,
-                           num_worker=arg.worker,
-                           )
+        tr_ds = load_cyber(path_train, arg.bs, num_worker=arg.worker)
+
         path_val = 'dataset/CICIDS2017/payload_val.csv'
-        val_ds = load_cyber(path_val, arg.bs,
-                            num_worker=arg.worker,
-                            )
+        val_ds = load_cyber(path_val, arg.bs, num_worker=arg.worker)
+
         try:
             wandb.init(
-                # Set the project where this run will be logged
-                project="DEC-DT",
+                project="DEC-DT",  # Set the project where this run will be logged
                 name=arg.name,
             )
             is_wand = True
         except Exception:
             print("WANDB not available!")
             is_wand = False
+
         train_DEC(arg, tr_ds, val_ds, device, output_dir, is_wandb=is_wand)
-        # # train_DEC_Conv(arg, tr_ds, val_ds, device, output_dir, input_dim)
+
         if is_wand:
             wandb.finish()
 
-        del tr_ds, val_ds,
+        del tr_ds, val_ds  # Free up memory
+
+    # evaluate test set and zero days. it is input file for next step (ML step)
     eval_DEC(arg.name, ood_ds, output_dir, test_ds=test_ds)
 
-    del test_ds, ood_ds
+    del test_ds, ood_ds  # Free up memory
 
     print("UNSW - only for test:")
+    # evaluate UNSW sample. it is input file for next step (ML step)
     csv_path = 'dataset/Payload_data_UNSW.csv'
-    UNSW_ds = load_cyber(csv_path, arg.bs,
-                         num_worker=arg.worker,
-                         test=True
-                         )
+    UNSW_ds = load_cyber(csv_path, arg.bs, num_worker=arg.worker)
     eval_DEC('UNSW', UNSW_ds, output_dir)
     del UNSW_ds
-
-    # print("ACI - only for test:")
-    # csv_path = 'dataset/ACI2023/payload_sub_data.csv'
-    # ACI_ds = load_cyber(csv_path, arg.bs,
-    #                     num_worker=arg.worker,
-    #                     low_mem=True,
-    #                     frac=0.01)
-    # eval_DEC('ACI', ACI_ds, output_dir)
 
 
 if __name__ == '__main__':

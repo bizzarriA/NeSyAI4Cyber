@@ -148,7 +148,7 @@ def pretrain(model, opt, ds, device, epochs, save_dir, is_wandb=True):
     model.train()
     loss_h = History('min')
 
-    # fine-tune
+    # train AE
     for epoch in range(1, epochs + 1):
         print(f'\nEpoch {epoch}:')
         print('-' * 10)
@@ -209,9 +209,9 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, la
 
             # classification loss
             y = nn.functional.one_hot(y, num_classes=num_clusters).float().to(device)
-            # pred = q
-            # pred = map_clusters_to_labels(y, pred)
-            loss_cls = omega * torch.nn.functional.cross_entropy(y, q)
+            pred = q
+            pred = map_clusters_to_labels(y, pred)
+            loss_cls = omega * torch.nn.functional.cross_entropy(y, pred)
 
             # total loss
             batch_loss = loss_kld + loss_cluster + loss_cls
@@ -284,6 +284,7 @@ class History:
 
 
 def plot(model, save_dir, target='train', epoch=None):
+    # plot latent space cluster in 2D
     assert target in {'train', 'test'}
     assert len(DATA_PLOT[target]) > 0
     print('plotting ...')
@@ -310,6 +311,7 @@ def plot(model, save_dir, target='train', epoch=None):
 
 
 def plot_rec(model, original, save_dir, epoch):
+    # plot reconstructed image
     with torch.no_grad():
         _, rec = model(original)
 

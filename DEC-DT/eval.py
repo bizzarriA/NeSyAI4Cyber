@@ -2,39 +2,32 @@ import torch
 import pandas as pd
 import numpy as np
 
-from sklearn.metrics import accuracy_score, f1_score, ConfusionMatrixDisplay, confusion_matrix, \
-    roc_curve, auc, classification_report
-from scipy.optimize import linear_sum_assignment
+from sklearn.metrics import confusion_matrix
 from sklearn.tree import _tree
 
-import matplotlib.pyplot as plt
+
 import matplotlib
 
-from utils import accuracy
 matplotlib.rcParams.update({'font.size': 16})
 
 from scipy.optimize import linear_sum_assignment
 
 def map_clusters_to_labels(true_labels, predicted_clusters):
-    # true_labels_tensor = torch.from_numpy(np.array(true_labels))  # Converti in array NumPy prima di creare il tensore
-    # predicted_clusters_tensor = torch.from_numpy(np.array(predicted_clusters))  # Converti in array NumPy prima di creare il tensore
-
+    # use linear assignment to map cluster in label
     unique_true_labels = np.unique(true_labels)
     unique_predicted_clusters = np.unique(true_labels)
 
     cost_matrix = confusion_matrix(true_labels, predicted_clusters)
     row_ind, col_ind = linear_sum_assignment(cost_matrix, maximize=True)
-    print(unique_predicted_clusters, unique_true_labels)
     mapping = {unique_predicted_clusters[j]: unique_true_labels[i] for i, j in zip(row_ind, col_ind)}
 
-    # Mappa i cluster predetti alle vere etichette
     mapped_labels = np.vectorize(mapping.get)(predicted_clusters)
-    print(mapping)
     return mapped_labels
 
 
 
-def eval_DEC(name, OOD_ds, out_dir, test_ds=None, label_name=None):
+def eval_DEC(name, OOD_ds, out_dir, test_ds=None):
+    # evaluate DEC and print {name}_test_result.csv - it is input file for next step (ML step)
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
     print(f"{name} test OOD ad ID")
@@ -54,8 +47,6 @@ def eval_DEC(name, OOD_ds, out_dir, test_ds=None, label_name=None):
             feature.append(x)
             labels = labels.to(device)
             ids.append(id)
-            if label_name:
-                labels = torch.tensor([0 if y == label_name else 1 for y in labels])
             ood_id.append(torch.full(labels.shape, 1))
             y.append(labels)
         if test_ds is not None:
@@ -64,7 +55,6 @@ def eval_DEC(name, OOD_ds, out_dir, test_ds=None, label_name=None):
                 data = data.to(device)
                 x = dec.encoder(data)
                 labels = labels.to(device)
-                # labels = torch.tensor([0 if y == 0 else 1 for y in labels])
                 feature.append(x)
                 ood_id.append(torch.full(labels.shape, 0))
                 y.append(labels)
@@ -75,7 +65,6 @@ def eval_DEC(name, OOD_ds, out_dir, test_ds=None, label_name=None):
         ood_id = torch.cat(ood_id).cpu()
         pred = dec.cluster(feature)[:, 1].cpu().numpy()
         feature = feature.cpu()
-        # pred_tmp = map_clusters_to_labels(y_tmp, pred_tmp)
 
         print('save csv ...')
         feature_names = [f"f_{i}" for i in range(feature.shape[1])]
@@ -88,65 +77,8 @@ def eval_DEC(name, OOD_ds, out_dir, test_ds=None, label_name=None):
         df.to_csv(out_dir + f'/{name}_result_test.csv', index=False)
 
 
-def show_DT_result(model, X_test, y_test, name, threshold=0.5):
-    threshold = threshold
-    y_probabilities = model.predict_proba(X_test)[:, 1]
-    preds = [0 if prob < threshold else 1 for prob in y_probabilities]
-    print("Accuracy detection OOD vs ID: ", accuracy_score(y_test, preds))
-    print("F1-score detection OOD vs ID: ", f1_score(y_test, preds))
-    cm = confusion_matrix(y_test, preds)
-    # cm = cm / cm.sum()
-    disp = ConfusionMatrixDisplay(confusion_matrix=cm)
-    disp.plot()
-    plt.savefig(f"{name}_OOD_ID.png")
-
-
-
-
-
-def show_KNN_result(model, X_test, y_test, name):
-    y_pred = model.predict(X_test)
-    y_real = y_test['OOD']
-    print("Accuracy detection OOD vs ID: ", accuracy_score(y_real, y_pred))
-    print("F1-score detection OOD vs ID: ", f1_score(y_real, y_pred))
-    accuracy = accuracy_score(y_test, y_pred)
-    conf_matrix = confusion_matrix(y_real, y_pred)
-    classification_report_str = classification_report(y_real, y_pred)
-
-    # Print the results
-    print("Accuracy:", accuracy)
-    print("\nConfusion Matrix:\n", conf_matrix)
-    print("\nClassification Report:\n", classification_report_str)
-    disp = ConfusionMatrixDisplay(confusion_matrix=conf_matrix)
-    disp.plot()
-
-    plt.savefig(f"{name}_KNN.png")
-
-    y_probabilities = model.predict_proba(X_test)[:, 1]
-
-    # Calculate ROC curve
-    fpr, tpr, thresholds = roc_curve(y_test, y_probabilities)
-
-    # Calculate AUROC
-    roc_auc = auc(fpr, tpr)
-    # Alternatively, you can use roc_auc_score directly
-    # roc_auc = roc_auc_score(y_test, y_probabilities)
-
-    # Plot ROC curve
-    plt.figure()
-    plt.plot(fpr, tpr, color='darkorange', lw=2, label='ROC curve (area = {:.2f})'.format(roc_auc))
-    plt.plot([0, 1], [0, 1], color='navy', lw=2, linestyle='--')
-    plt.xlabel('False Positive Rate')
-    plt.ylabel('True Positive Rate')
-    plt.title('Receiver Operating Characteristic (ROC) Curve')
-    plt.legend(loc='lower right')
-    plt.savefig(f"{name}_AUROC_KNN.png")
-
-    # Print AUROC score
-    print("AUROC:", roc_auc)
-
-
 def get_rule(tree, feature_names, class_names, n_sample=1000):
+    # funtion to get rule from DT
     tree_ = tree  # .tree_
     feature_name = [
         feature_names[i] if i != _tree.TREE_UNDEFINED else "undefined!"

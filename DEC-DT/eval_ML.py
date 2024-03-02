@@ -50,9 +50,9 @@ def eval_LoOP(y_test, y_probabilities, threshold=0.5, name='test'):
     print(f"\tthreshold:{threshold}")
     print(f"\tacc: {accuracy_score(y_test, preds)}")
     print(f"\tf1-score: {f1_score(y_test, preds)}")
-    # n_class = len(np.unique(y_test))
-    # # if n_class > 1:
-    # #     print(f"\tAUROC: {roc_auc_score(y_test, y_probabilities)}")
+    n_class = len(np.unique(y_test))
+    if n_class == 2:
+        print(f"\tAUROC: {roc_auc_score(y_test, y_probabilities)}")
     cm = confusion_matrix(y_test, preds)
     print(f"\tconfusion matrix: \n{cm}")
     disp = ConfusionMatrixDisplay(confusion_matrix=cm)
