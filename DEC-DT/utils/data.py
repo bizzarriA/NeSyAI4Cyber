@@ -1,18 +1,19 @@
 import torch
 from torchvision import datasets
-from torch.utils.data import Dataset, IterableDataset, DataLoader, random_split, Subset
+from torch.utils.data import Dataset, IterableDataset, DataLoader, random_split, ConcatDataset
 
 import numpy as np
 import pandas as pd
 
 
 class PayloadDataset(Dataset):
-    def __init__(self, csv_path, batch_size=64, num_class=2, label_name='Benign', transform=None, nrows=500):
-        self.csv = filter_columns(pd.read_csv(csv_path, nrows=nrows))
+    def __init__(self, csv_path, batch_size=64, num_class=2, label_name='Benign', transform=None, frac=1):
+        self.csv = filter_columns(pd.read_csv(csv_path).sample(frac=frac))
         self.batch_size = batch_size
         self.num_class = num_class
         self.label_name = label_name
         self.transform = transform
+        print(len(self.csv))
 
     def __getitem__(self, index):
         # Convert the chunk to PyTorch tensors if needed
@@ -43,7 +44,7 @@ class PayloadIterableDataset(IterableDataset):
         self.transform = transform
 
     def __iter__(self):
-        chunk_iter = pd.read_csv(self.csv_path, chunksize=self.batch_size)
+        chunk_iter = pd.read_csv(self.csv_path, chunksize=100000)#self.batch_size)
         for chunk in chunk_iter:
             chunk = filter_columns(chunk)
             # Convert the chunk to PyTorch tensors if needed
@@ -66,13 +67,14 @@ def filter_columns(df):
     return df[selected_columns]
 
 
-def load_cyber(csv_path, batch_size, num_worker=4, num_class=2, low_mem=True, label_name='Benign'):
+def load_cyber(csv_path, batch_size, num_worker=4, num_class=2, low_mem=False, label_name='Benign', frac=1):
     if low_mem:
         ds = PayloadIterableDataset(csv_path, batch_size=batch_size, num_class=num_class, label_name=label_name)
     else:
-        ds = PayloadDataset(csv_path, batch_size=batch_size, num_class=num_class, label_name=label_name)
+        ds = PayloadDataset(csv_path, batch_size=batch_size, num_class=num_class, label_name=label_name, frac=frac)
     ds = DataLoader(ds,
                     batch_size,
+                    # shuffle=True,
                     num_workers=num_worker,
                     pin_memory=True,
                     drop_last=True)
@@ -80,7 +82,6 @@ def load_cyber(csv_path, batch_size, num_worker=4, num_class=2, low_mem=True, la
 
 
 def load_benchmark(batch_size, num_worker, path_train, path_test, path_OOD, path_val=None, t=None):
-
     tr_ds = datasets.ImageFolder(root=path_train, transform=t)
     if path_val:
         val_ds = datasets.ImageFolder(root=path_val, transform=t)
@@ -89,34 +90,31 @@ def load_benchmark(batch_size, num_worker, path_train, path_test, path_OOD, path
         val_size = len(tr_ds) - train_size
         tr_ds, val_ds = random_split(tr_ds, [train_size, val_size])
     test_ds = datasets.ImageFolder(root=path_test, transform=t)
+    # test_ds = ConcatDataset([test_ds, tr_ds, val_ds])
     OOD_ds = datasets.ImageFolder(root=path_OOD, transform=t)
 
     tr_ds = DataLoader(tr_ds,
                        batch_size,
                        shuffle=True,
                        num_workers=num_worker,
-                       pin_memory=True,
-                       drop_last=True)
+                       pin_memory=True)
 
     test_ds = DataLoader(test_ds,
                          batch_size,
                          shuffle=False,
                          num_workers=num_worker,
-                         pin_memory=True,
-                         drop_last=True)
+                         pin_memory=True)
 
     val_ds = DataLoader(val_ds,
                         batch_size,
                         shuffle=False,
                         num_workers=num_worker,
-                        pin_memory=True,
-                        drop_last=True)
+                        pin_memory=True)
 
     OOD_ds = DataLoader(OOD_ds,
                         batch_size,
                         shuffle=False,
                         num_workers=num_worker,
-                        pin_memory=True,
-                        drop_last=True)
+                        pin_memory=True)
 
     return tr_ds, val_ds, test_ds, OOD_ds
