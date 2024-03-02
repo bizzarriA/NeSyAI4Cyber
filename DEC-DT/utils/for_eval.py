@@ -12,18 +12,18 @@ def accuracy(model, ds, device, OOD_ds=None):
     truth, pred_cluster = [], []
     model.eval()
     with torch.no_grad():
-        for x, y in ds:
+        for x, y, _ in ds:
             x = x.to(device)
             truth.append(y)
             q = model(x)
             pred_cluster.append(q.max(1)[1].cpu())
         if OOD_ds:
-            for x, y in OOD_ds:
+            for x, y, _ in OOD_ds:
                 x = x.to(device)
                 truth.append(torch.full(y.shape, 2))
                 q = model(x)
-                pred_cluster.append(q.max(1)[1].cpu())
-
+                pred_cluster.append(q[:, 1].cpu())
+    # y_pred = [0 if p < 0.5 else 1 for p in torch.cat(pred_cluster)]
     confusion_m = confusion_matrix(torch.cat(truth).numpy(), torch.cat(pred_cluster).numpy())
     _, col_idx = linear_sum_assignment(confusion_m, maximize=True)
     acc = np.trace(confusion_m[:, col_idx]) / confusion_m.sum()
@@ -34,13 +34,14 @@ def print_cm(model, ds, device, save_dir, OOD_ds=None):
     truth, pred_cluster = [], []
     model.eval()
     with torch.no_grad():
-        for x, y in ds:
+        for x, labels, _ in ds:
             x = x.to(device)
-            truth.append(y)
+            labels = torch.tensor([0 if y == 0 else 1 for y in labels])
+            truth.append(labels)
             q = model(x)
             pred_cluster.append(q.max(1)[1].cpu())
         if OOD_ds:
-            for x, y in OOD_ds:
+            for x, y, _ in OOD_ds:
                 x = x.to(device)
                 truth.append(torch.full(y.shape, 2))
                 q = model(x)

@@ -7,74 +7,79 @@ import pandas as pd
 
 
 class PayloadDataset(Dataset):
-    def __init__(self, csv_path, batch_size=64, num_class=2, label_name='Benign', transform=None, frac=1):
-        self.csv = filter_columns(pd.read_csv(csv_path).sample(frac=frac))
+    def __init__(self,  csv_path, batch_size=64, transform=None):
+        self.csv = filter_columns(pd.read_csv(csv_path))
         self.batch_size = batch_size
-        self.num_class = num_class
-        self.label_name = label_name
         self.transform = transform
-        print(len(self.csv))
+        self.name = csv_path.split('/')[-1]
 
     def __getitem__(self, index):
-        # Convert the chunk to PyTorch tensors if needed
         row = self.csv.iloc[index]
-        features = torch.tensor(row.drop('label'), dtype=torch.float32)
-        if self.num_class == 2:
-            labels = torch.tensor(0 if row['label'] == self.label_name else 1)
-            # Convert binary label to one-hot encoding
-            # label = torch.tensor([label, 1 - label], dtype=torch.float32)
-        else:
-            labels = torch.tensor(row['label'], dtype=torch.float32)
+        try:
+            features = torch.tensor(row.drop(['label', 'unique_id']), dtype=torch.float32) / 255.
+            unique_id = torch.tensor(row['unique_id'])
+        except Exception:
+            features = torch.tensor(row.drop('label'), dtype=torch.float32) / 255.
+            unique_id = 0
+        try:
+            labels = torch.tensor(row['label'], dtype=torch.int)
+        except TypeError:
+            labels = torch.tensor(0 if row['label'] == 'normal' else 1)
 
         if self.transform:
             features = self.transform(features)
 
-        return features, labels
+        return features, labels, unique_id
 
     def __len__(self):
         return len(self.csv)
 
-
-class PayloadIterableDataset(IterableDataset):
-    def __init__(self, csv_path, batch_size=64, num_class=2, label_name='Benign', transform=None):
-        self.csv_path = csv_path
+class ChunkedDataset(IterableDataset):
+    def __init__(self,  csv_path, batch_size=64, transform=None):
         self.batch_size = batch_size
-        self.num_class = num_class
-        self.label_name = label_name
         self.transform = transform
-
+        self.reader = pd.read_csv(csv_path, chunksize=batch_size, iterator=True)
+        self.classes = ['BENIGN',
+                        'Bot',  # DT train
+                        'DDoS',
+                        'DoS GoldenEye',
+                        'DoS Hulk',
+                        'DoS Slowhttptest',
+                        'DoS slowloris',
+                        'FTP-Patator',
+                        'Heartbleed',  # zero
+                        'Infiltration',
+                        'PortScan',  # zero
+                        'SSH-Patator',
+                        'Web Attack – Brute Force',  # zero
+                        'Web Attack – Sql Injection',  # zero
+                        'Web Attack – XSS']
+        self.class_to_index = {cls: idx for idx, cls in enumerate(self.classes)}
     def __iter__(self):
-        chunk_iter = pd.read_csv(self.csv_path, chunksize=100000)#self.batch_size)
-        for chunk in chunk_iter:
-            chunk = filter_columns(chunk)
-            # Convert the chunk to PyTorch tensors if needed
-            features = torch.tensor(chunk.drop('label', axis=1).values, dtype=torch.float32)
-            if self.num_class == 2:
-                labels = torch.tensor(np.where(chunk['label'].values == self.label_name, 0, 1))
-                # Convert binary label to one-hot encoding
-                # labels = torch.eye(self.num_class)[labels]
-            else:
-                labels = torch.tensor(chunk['label'].values, dtype=torch.float32)
-
-            if self.transform:
-                features = self.transform(features)
-
+        try:
+            chunk = self.reader.get_chunk(self.batch_size)
+            features = torch.tensor(chunk.iloc[:, :-1].values, dtype=torch.float32) / 255.
+            chunk['label'] = chunk['label'].apply(lambda x: self.class_to_index.get(x, -1))
+            labels = torch.tensor(chunk['label'].values, dtype=torch.float32)
             yield features, labels
+        except StopIteration:
+            raise StopIteration
 
+    def __len__(self):
+        return self.batch_size
 
 def filter_columns(df):
-    selected_columns = [col for col in df.columns if col.startswith("payload_byte_") or col == "label"]
-    return df[selected_columns]
+    selected_columns = [col for col in df.columns if col.startswith("payload_byte_") or col == "label" or col == 'unique_id']
+    df = df[selected_columns]
+
+    return df
 
 
-def load_cyber(csv_path, batch_size, num_worker=4, num_class=2, low_mem=False, label_name='Benign', frac=1):
-    if low_mem:
-        ds = PayloadIterableDataset(csv_path, batch_size=batch_size, num_class=num_class, label_name=label_name)
-    else:
-        ds = PayloadDataset(csv_path, batch_size=batch_size, num_class=num_class, label_name=label_name, frac=frac)
+def load_cyber(csv_path, batch_size, num_worker=4):
+
+    ds = PayloadDataset(csv_path, batch_size=batch_size)
     ds = DataLoader(ds,
                     batch_size,
-                    # shuffle=True,
                     num_workers=num_worker,
                     pin_memory=True,
                     drop_last=True)
