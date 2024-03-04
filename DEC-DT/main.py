@@ -13,11 +13,8 @@ import torch
 
 import wandb
 
-# Assuming there's a custom utility function
 from utils import load_cyber
-# Assuming there's a custom training function
 from train import train_DEC
-# Assuming there's a custom evaluation function
 from eval import eval_DEC
 
 
@@ -79,7 +76,7 @@ def main():
             )
             is_wand = True
         except Exception:
-            print("WANDB not available!")
+            print("WANDB not available!", flush=True)
             is_wand = False
 
         train_DEC(arg, tr_ds, val_ds, device, output_dir, is_wandb=is_wand)
@@ -89,7 +86,7 @@ def main():
 
         del tr_ds, val_ds  # Free up memory
 
-    # evaluate test set and zero days. it is input file for next step (ML step)
+    # evaluate test set and zero days. it produces the input file for next step (ML step)
     eval_DEC(arg.name, ood_ds, output_dir, test_ds=test_ds)
 
     del test_ds, ood_ds  # Free up memory
