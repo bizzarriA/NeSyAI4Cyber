@@ -87,8 +87,6 @@ def get_best_initial_center(model, ds, device, max_cluster):
 
     feature_tensor = torch.cat(feature).numpy()
 
-    # Calcola il Silhouette Score per vari numeri di cluster
-    max_cluster = 10  # Modifica questo valore in base alle tue esigenze
     silhouette_scores = []
 
     for n_clusters in tqdm(range(2, max_cluster + 1)):
@@ -97,13 +95,11 @@ def get_best_initial_center(model, ds, device, max_cluster):
         score = silhouette_score(feature_tensor, labels)
         silhouette_scores.append(score)
 
-    # Trova il miglior numero di cluster
-    best_n_clusters = np.argmax(silhouette_scores) + 2  # Aggiungi 2 perché abbiamo iniziato da 2 cluster
+    best_n_clusters = np.argmax(silhouette_scores) + 2  # add 2 because we start from 2
 
     print(
         f"the best number of cluster is {best_n_clusters} with Silhouette Score of {silhouette_scores[best_n_clusters - 2]}")
 
-    # Traccia il grafico di Silhouette Score
     plt.figure(figsize=(10, 6))
     plt.plot(range(2, max_cluster + 1), silhouette_scores, marker='o')
     plt.title('Silhouette Score per numero di cluster')
@@ -111,7 +107,6 @@ def get_best_initial_center(model, ds, device, max_cluster):
     plt.ylabel('Silhouette Score')
     plt.savefig('silhouette_score.png')
 
-    # Utilizza il miglior numero di cluster per la tua analisi
     kmeans = KMeans(n_clusters=best_n_clusters).fit(feature_tensor)
 
     center = Parameter(torch.tensor(kmeans.cluster_centers_,
@@ -122,8 +117,8 @@ def get_best_initial_center(model, ds, device, max_cluster):
 
 
 def map_clusters_to_labels(true_labels, predicted_clusters):
-    true_labels = torch.argmax(true_labels, dim=1).detach().numpy()
-    predicted_clusters_max = torch.argmax(predicted_clusters, dim=1).detach().numpy()
+    true_labels = torch.argmax(true_labels, dim=1).cpu().numpy()
+    predicted_clusters_max = torch.argmax(predicted_clusters, dim=1).cpu().numpy()
 
     unique_true_labels = [i for i in range(10)]
     unique_predicted_clusters = [i for i in range(10)]
@@ -131,12 +126,9 @@ def map_clusters_to_labels(true_labels, predicted_clusters):
     row_ind, col_ind = linear_sum_assignment(cost_matrix, maximize=True)
     mapping = {unique_predicted_clusters[j]: unique_true_labels[i] for i, j in zip(row_ind, col_ind)}
 
-    # Correzione: Verifica che tutti gli indici mappati siano presenti nel mapping
     indices_mapped = [mapping.get(k, 0) for k in unique_predicted_clusters]
 
-    # Correzione: Utilizza torch.from_numpy per convertire l'array NumPy in un tensore PyTorch
     mapped_labels = predicted_clusters[:, indices_mapped]
-    # mapped_labels = torch.from_numpy(mapped_labels)
 
     return mapped_labels
 
@@ -157,7 +149,6 @@ def pretrain(model, opt, ds, device, epochs, save_dir, is_wandb=True):
             opt.zero_grad()
             x = x.to(device)
             _, gen = model(x)
-            # print(np.shape(x), np.shape(gen))
             batch_loss = loss_fn(x, gen)
             batch_loss.backward()
             opt.step()

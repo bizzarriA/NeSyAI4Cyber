@@ -58,7 +58,7 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1, 
 
 
 
-### This is just an experiment, an idea, consider it! ###
+### This is just an experiment, an idea, don't consider it! ###
 def train_DEC_new(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1, is_wandb=True):
 
     # for visualize
