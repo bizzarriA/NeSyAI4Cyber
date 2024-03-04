@@ -134,15 +134,15 @@ def map_clusters_to_labels(true_labels, predicted_clusters):
 
 
 def pretrain(model, opt, ds, device, epochs, save_dir, is_wandb=True):
-    print('begin train AutoEncoder ...')
+    print('begin train AutoEncoder ...', flush=True)
     loss_fn = nn.MSELoss()
-    n_sample, n_batch = len(ds.dataset), len(ds)
+    n_batch = len(ds)
     model.train()
     loss_h = History('min')
 
     # train AE
     for epoch in range(1, epochs + 1):
-        print(f'\nEpoch {epoch}:')
+        print(f'\nEpoch {epoch}:', flush=True)
         print('-' * 10)
         loss = 0.
         for i, (x, y, _) in enumerate(ds, 1):
@@ -152,10 +152,10 @@ def pretrain(model, opt, ds, device, epochs, save_dir, is_wandb=True):
             batch_loss = loss_fn(x, gen)
             batch_loss.backward()
             opt.step()
-            loss += batch_loss * y.numel()
+            loss += batch_loss
             print(f'{i}/{n_batch}', end='\r')
 
-        loss /= n_sample
+        loss /= n_batch
         loss_h.add(loss)
         if loss_h.better:
             torch.save(model, f'{save_dir}/fine_tune_AE.pt')
@@ -175,7 +175,7 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, la
     loss_h, acc_cluster_h = History('min'), History('max')
 
     for epoch in range(1, epochs + 1):
-        print(f'\nEpoch {epoch}:')
+        print(f'\nEpoch {epoch}:', flush=True)
         print('-' * 10)
         model.train()
         closs = 0.
@@ -200,9 +200,7 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, la
 
             # classification loss
             y = nn.functional.one_hot(y, num_classes=num_clusters).float().to(device)
-            pred = q
-            pred = map_clusters_to_labels(y, pred)
-            loss_cls = omega * torch.nn.functional.cross_entropy(y, pred)
+            loss_cls = omega * torch.nn.functional.cross_entropy(y, q)
 
             # total loss
             batch_loss = loss_kld + loss_cluster + loss_cls
@@ -220,12 +218,13 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, la
         print(
             f'class loss : {closs / n_batch:.4f} + \n'
             f'KL loss : {kloss / n_batch:.4f} + \n'
-            f'cluster Loss: {clusterloss / n_batch:.4f}'
+            f'cluster Loss: {clusterloss / n_batch:.4f}',
+            flush=True
         )
         acc_cluster = accuracy(model, ds, device)
         acc_cluster_h.add(acc_cluster)
         print(f'acc cluster : {acc_cluster:.4f}  max acc : {acc_cluster_h.best:.4f}')
-        print(f'lr: {opt.param_groups[0]["lr"]}')
+        print(f'lr: {opt.param_groups[0]["lr"]}', flush=True)
         if acc_cluster_h.better:
             torch.save(model, f'{save_dir}/DEC_{epoch}_best_acc.pt')
         if is_wandb:

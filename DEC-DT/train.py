@@ -17,7 +17,7 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1, 
     t0 = time()
     if arg.pre_epoch > 0:
         ae = AutoEncoder(1500).to(device)
-        print(f'\nAE param: {sum(p.numel() for p in ae.parameters()) / 1e6:.2f} M')
+        print(f'\nAE param: {sum(p.numel() for p in ae.parameters()) / 1e6:.2f} M', flush=True)
         opt = AdamW(ae.parameters())
         pretrain(ae, opt, tr_ds, device, arg.pre_epoch, output_dir, is_wandb=is_wandb)
     t1 = time()
@@ -34,9 +34,9 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1, 
     t3 = time()
 
     # train dec
-    print('\nload the best encoder and build DEC ...')
+    print('\nload the best encoder and build DEC ...', flush=True)
     dec = DEC(ae.encoder, center, alpha=1).to(device)
-    print(f'DEC param: {sum(p.numel() for p in dec.parameters()) / 1e6:.2f} M')
+    print(f'DEC param: {sum(p.numel() for p in dec.parameters()) / 1e6:.2f} M', flush=True)
     opt = SGD(dec.parameters(), 0.01, 0.9, nesterov=True)
     t4 = time()
     train(dec, opt, tr_ds, device, arg.epoch, output_dir, alpha, beta, omega, is_wandb=is_wandb)
@@ -44,17 +44,17 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1, 
 
     print()
     print('*' * 50)
-    print('load the best DEC ...')
+    print('load the best DEC ...', flush=True)
     dec = torch.load(f'{output_dir}/DEC.pt', device)
-    print('Evaluate ...')
+    print('Evaluate ...', flush=True)
     acc_cluster = accuracy(dec, val_ds, device)
-    print(f'test acc cluster: {acc_cluster:.4f}')
+    print(f'test acc cluster: {acc_cluster:.4f}', flush=True)
     print('*' * 50)
     plot(dec, output_dir, 'test')
 
-    print(f'\ntrain AE time: {t1 - t0:.2f} s')
-    print(f'get inititial time: {t3 - t2:.2f} s')
-    print(f'train DEC time: {t5 - t4:.2f} s')
+    print(f'\ntrain AE time: {t1 - t0:.2f} s', flush=True)
+    print(f'get inititial time: {t3 - t2:.2f} s', flush=True)
+    print(f'train DEC time: {t5 - t4:.2f} s', flush=True)
 
 
 
