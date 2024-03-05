@@ -1,53 +1,51 @@
-# DEC-DT - table of contents
+# DEC-DT - Table of Contents
 
-- **main.py** - This is the main file, here set the dataset path, wandb and start train and evaluation. Use *load_cyber* from *utils/data.py* to load dataset. Use *train_DEC* from *train.py* to train and pretrain DEC. Use *evaluate_DEC* from *evaluate.py* to evaluate DEC and produce .csv file with prediction and extract features, the input for *evaluate_ML.py*.
+- **main.py**: This is the main file where you set the dataset path, WandB configurations, and initiate training and evaluation. Utilize `load_cyber` from `utils/data.py` to load the dataset. Use `train_DEC` from `train.py` to train and pretrain DEC. Employ `evaluate_DEC` from `evaluate.py` to evaluate DEC and produce a .csv file with predictions and extract features, which serve as input for `evaluate_ML.py`.
 
-- **utils/data.py** This file is for loadine and manege dataset. 
+- **utils/data.py**: This file is for loading and managing the dataset.
   
-  - Here I define *PayloadDataset* class. This class take csv path as input and read the dataset. 
+  - Here, I define the *PayloadDataset* class, which takes a CSV path as input and reads the dataset.
     
-    - *\_\_getitem\_\_*:   return the triplette x, y, unique_id. 
+    - *__getitem__*: Returns the triplet x, y, unique_id.
   
-  - *filter_columns(df)* this function remove useless column from df.
+  - *filter_columns(df)*: This function removes unnecessary columns from df.
   
-  - *load_cyber*: create *DataLoader* from *PayloadDataset*
+  - *load_cyber*: Creates a *DataLoader* from *PayloadDataset*.
 
-- **utils/for_eval.py** this file define some usefull function to evaluate DEC, such as accuracy and print confusion matrix.
+- **utils/for_eval.py**: This file defines some useful functions to evaluate DEC, such as accuracy and printing a confusion matrix.
 
-- **utils/for_train.py** this file define some useful function for training.
+- **utils/for_train.py**: This file defines some useful functions for training.
   
-  - *pretrain* this function define AE and pretrain it
+  - *pretrain*: Defines AE and pretrains it.
   
-  - *train* this function is for DEC train, define 3 typo of loss, KLDivergence, loss cluster (1/distance between centroids) and classification loss, each loss have a weight (alpha, beta and omega) to do some experiments about it. For now is always all set at 1.
+  - *train*: This function is for DEC training, defining three types of loss - KLDivergence, cluster loss (1/distance between centroids), and classification loss. Each loss has a weight (alpha, beta, and omega) for experimentation. For now, all are set to 1.
   
-  - class *History* is a helpfull class to print and save acc and loss during the training.
+  - *History* class: A helpful class to print and save accuracy and loss during training.
   
-  - *plot* do the TSNE trasformation on clustered validation sample and plottin in 2D 
+  - *plot*: Performs the TSNE transformation on clustered validation samples and plots in 2D.
   
-  - *get_initial_center* set the initial centroids using KMeans.
+  - *get_initial_center*: Sets the initial centroids using KMeans.
 
-- **utils/nn.py** this file define nn
+- **utils/nn.py**: This file defines neural network components.
   
-  - *AutoEncoder* class, define the AE for pretrain
+  - *AutoEncoder* class: Defines the AE for pretraining.
   
-  - *Cluster* class, define new nn.Module for cluster layer.
+  - *Cluster* class: Defines a new nn.Module for the cluster layer.
   
-  - *DEC* class, define final DEC architecture, with Encoder from AE plus Cluster layer.
+  - *DEC* class: Defines the final DEC architecture, with Encoder from AE plus the Cluster layer.
   
-  - *get_p*, this function define the target distribution according with [DEC](https://arxiv.org/pdf/1511.06335v2.pdf) origianl paper.
+  - *get_p*: This function defines the target distribution according to the [DEC](https://arxiv.org/pdf/1511.06335v2.pdf) original paper.
 
-- **train.py**, this file define the *train_DEC* function. This function set the initial center, pretrain the AE, train the DEC, and compute the final accuracy on val ds, save all training metrics in train.xlsl file and plot the cluster 2d rapresentation on val dataset.
+- **train.py**: This file defines the *train_DEC* function. This function sets the initial center, pretrains the AE, trains the DEC, and computes the final accuracy on the validation dataset. It saves all training metrics in the train.xlsl file and plots the cluster 2D representation on the validation dataset.
 
-- **eval.py** this file define *eval_DEC* function. this function infer DEC and save on csv the soft assignment of cluster $q$, the feature extracted $z$, the label $y$, a fleg for OOD or ID, and the *unique_id* for possible integration with NetFlow.
+- **eval.py**: This file defines the *eval_DEC* function. This function infers DEC and saves the soft assignment of cluster $q$, the extracted features $z$, the label $y$, a flag for OOD or ID, and the *unique_id* for possible integration with NetFlow.
 
-- **split_CICIDS2017.py** this filetake the *CICIDS2017_payload_matched.csv* file, load it in chunck (becouse very huge), define the *zero days* class, subsampled the dataset and split into train-val-test-zero_day. I subsampled the benign and Dos Hulk attack because is bigger than other.
+- **split_CICIDS2017.py**: This file takes the *CICIDS2017_payload_matched.csv* file, loads it in chunks (because it's very huge), defines the *zero days* class, subsamples the dataset, and splits it into train-val-test-zero_day. I subsampled the benign and DoS Hulk attacks because they are larger than others.
 
-- **stats_dataset.py** this file is only for read the dataset and print the number of sample for each class.
+- **stats_dataset.py**: This file is only for reading the dataset and printing the number of samples for each class.
 
-- **test_ML.py** this file is for *"second part"* of system, take the output file of *eval_DEC* as input and apply some ML techniques, such as *XGBoost*, *Decision Tree* and [LoOP](https://www.dbs.ifi.lmu.de/Publikationen/Papers/LoOP1649.pdf), this function is still *work in progress*, expecially the last.
+- **test_ML.py**: This file represents the second part of the project. It takes the output file of *eval_DEC* as input and applies various ML techniques, including *XGBoost*, *Decision Tree*, and [LoOP](https://www.dbs.ifi.lmu.de/Publikationen/Papers/LoOP1649.pdf). This phase is a crucial extension following the completion of the DEC phase, where the focus shifts to further analysis using traditional machine learning approaches. Please note that this function is still a work in progress, especially the last part.
 
-- **eval_ML.py** this file contains usefull function to evaluate and print results from ML techniques used in *test_ML.py*
+- **eval_ML.py**: This file contains useful functions to evaluate and print results from ML techniques used in *test_ML.py*.
 
-- 
-
-    
+**INFO**: All results during training and testing are saved in the *results* directory. The argument *--name* is crucial because it is the name of the sub-directory in *results*. During the ML phase and test phase, the --name must be the same.
