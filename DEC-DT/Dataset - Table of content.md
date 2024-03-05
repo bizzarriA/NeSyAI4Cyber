@@ -1,7 +1,5 @@
 # Dataset - Table of content
 
-
-
 #### ACI2023:
 
 - **merged_data.csv** The originale netflow csv file are splitted, this is merged of these csv
@@ -35,7 +33,3 @@ Contain the Pcap and csv file downloaded from official website without preproces
 #### Payload_data_UNSW.csv
 
 This is the .csv file of pyaload UNSW-NB15 from farrukh google drive.
-
-
-
-

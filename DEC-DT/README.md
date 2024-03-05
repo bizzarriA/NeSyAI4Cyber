@@ -18,42 +18,8 @@ install dipendencies listed in require.txt file
           python main.py --name UNSW --ds ../../dataset/UNSW15/ --no_train
  - run DT_cyber.py to train and test DT part.
     
-          python DT.py --name CICIDS2017
+          python temt_ML.py --name CICIDS2017
 
-
-## Benchmark Tests
-
-1. Train a Neural Network model with ONLY the **in-distribution** training dataset.
-2. Use these datasets as benchmarks: train DEC and DT on examples **in-distribution** and test the whole system on 
-   examples **out-of-distribution**
-
-| Experiment Name | In-Distribution        | Out-of-Distribution     |
-|:----------------|:-----------------------|:------------------------|
-| cifar10         | cifar-10               | cifar-100               |
-| MNIST           | mnist                  | roman-numeral           |
-| roman           | roman-numeral          | mnist                   |
-| faschion        | fashion-mnist          | mnist                   |
-| CICIDS2017      | CICIDS2017 (9 attacks) | CICIDS2017 (6 Zero-day) |
-| ACI             | CICIDS2017 (9 attacks) | ACI2023                 |
-| UNSW            | CICIDS2017 (9 attacks) | UNSW15                  |
-
-### Note
-
-1. For last 2 Experiment only test is avaible, so first it necessarily train with CICIDS2017.
-
-         python main.py --name CICIDS2017 --bs 256 --pre_epoch 100 --epoch 300 --ds ../../dataset/CICIDS2017/
-         python main.py --name UNSW --ds ../../dataset/UNSW15/ --no_train
-         python DT.py --name UNSW 
-
-2. To test all cyber with a little retraining of the DT part, start by running main.py with CICIDS2017, ACI2023, 
-and UNSW15. Then, move the results to the same directory and use the directory name as --name.
-3. For 'MNIST', 'faschion', 'cifar10', 'roman' we use only Decision Tree to OOD detection.  There is no point in trying 
-to classify OOD examples because they have completely different classes.
-
-## Next sreps
-
-1. test on [MVTech dataset](https://www.mvtec.com/company/research/datasets/mvtec-ad)
-2. write paper
 
 ## Authors
 
