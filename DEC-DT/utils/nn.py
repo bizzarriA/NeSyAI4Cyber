@@ -50,60 +50,6 @@ class AutoEncoder(nn.Module):
         return x, gen
 
 
-# Creating a PyTorch class
-class AEConv(torch.nn.Module):
-    def __init__(self, channel=3, input_dim=32):
-        super(AEConv, self).__init__()
-        n_layer = 3
-        stride = 2
-        padding = 1
-        k_size = 4
-        dim = input_dim
-        for _ in range(n_layer):
-            dim = int(((dim - k_size + 2*padding)/stride) + 1)
-        print(dim)
-        self.encoder = nn.Sequential(
-            nn.Conv2d(channel, 12, k_size, stride=stride, padding=padding),
-            nn.ReLU(),
-            nn.Conv2d(12, 24, k_size, stride=stride, padding=padding),
-            nn.ReLU(),
-            nn.Conv2d(24, 48, k_size, stride=stride, padding=padding),
-            nn.ReLU(),
-            # nn.Conv2d(48, 96, 4, stride=2, padding=1),
-            # nn.ReLU(),
-            # nn.Conv2d(96, 96, 4, stride=2, padding=1),
-            # nn.ReLU(),
-            nn.Flatten(),
-            nn.Linear(48*dim*dim, 48*dim),
-            nn.Linear(48*dim, 48),
-            nn.Linear(48, 16)
-            # nn.ReLU(),
-            # 10
-            # nn.Softmax(),
-        )
-        self.decoder = nn.Sequential(
-            # nn.Linear(10, 96*14*14),
-            # nn.ReLU(),
-            nn.Linear(16, 48*dim*dim),
-            nn.Unflatten(1, (48, dim, dim)),
-            # nn.ConvTranspose2d(96, 96, 4, stride=2, padding=1),
-            # nn.ReLU()
-            # nn.ConvTranspose2d(96, 48, 4, stride=2, padding=1),
-            # nn.ReLU(),
-            nn.ConvTranspose2d(48, 24, k_size, stride=2, padding=1),
-            nn.ReLU(),
-            nn.ConvTranspose2d(24, 12, k_size, stride=2, padding=1),
-            nn.ReLU(),
-            nn.ConvTranspose2d(12, 3, k_size, stride=2, padding=1),
-            nn.Sigmoid(),
-        )
-
-    def forward(self, x):
-        encoded = self.encoder(x)
-        decoded = self.decoder(encoded)
-        return encoded, decoded
-
-
 class Cluster(nn.Module):
     def __init__(self, center, alpha):
         super().__init__()

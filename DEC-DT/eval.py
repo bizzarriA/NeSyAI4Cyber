@@ -12,18 +12,6 @@ matplotlib.rcParams.update({'font.size': 16})
 
 from scipy.optimize import linear_sum_assignment
 
-def map_clusters_to_labels(true_labels, predicted_clusters):
-    # use linear assignment to map cluster in label
-    unique_true_labels = np.unique(true_labels)
-    unique_predicted_clusters = np.unique(true_labels)
-
-    cost_matrix = confusion_matrix(true_labels, predicted_clusters)
-    row_ind, col_ind = linear_sum_assignment(cost_matrix, maximize=True)
-    mapping = {unique_predicted_clusters[j]: unique_true_labels[i] for i, j in zip(row_ind, col_ind)}
-
-    mapped_labels = np.vectorize(mapping.get)(predicted_clusters)
-    return mapped_labels
-
 
 
 def eval_DEC(name, OOD_ds, out_dir, test_ds=None):

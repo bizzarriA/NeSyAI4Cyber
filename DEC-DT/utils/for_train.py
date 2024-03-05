@@ -72,50 +72,6 @@ def get_initial_center(model, ds, device, n_cluster):
     return center
 
 
-def get_best_initial_center(model, ds, device, max_cluster):
-    print('\nbegin fit kmeans++ to get initial cluster centroids using silhouette score ...')
-
-    model.eval()
-    with torch.no_grad():
-        feature = []
-        i = 0
-        for x, _, _ in ds:
-            x = x.to(device)
-            feature.append(model.encoder(x).cpu())
-            if i == len(ds):
-                break
-
-    feature_tensor = torch.cat(feature).numpy()
-
-    silhouette_scores = []
-
-    for n_clusters in tqdm(range(2, max_cluster + 1)):
-        kmeans = KMeans(n_clusters=n_clusters).fit(feature_tensor)
-        labels = kmeans.labels_
-        score = silhouette_score(feature_tensor, labels)
-        silhouette_scores.append(score)
-
-    best_n_clusters = np.argmax(silhouette_scores) + 2  # add 2 because we start from 2
-
-    print(
-        f"the best number of cluster is {best_n_clusters} with Silhouette Score of {silhouette_scores[best_n_clusters - 2]}")
-
-    plt.figure(figsize=(10, 6))
-    plt.plot(range(2, max_cluster + 1), silhouette_scores, marker='o')
-    plt.title('Silhouette Score per numero di cluster')
-    plt.xlabel('Numero di cluster')
-    plt.ylabel('Silhouette Score')
-    plt.savefig('silhouette_score.png')
-
-    kmeans = KMeans(n_clusters=best_n_clusters).fit(feature_tensor)
-
-    center = Parameter(torch.tensor(kmeans.cluster_centers_,
-                                    device=device,
-                                    dtype=torch.float))
-
-    return center
-
-
 def map_clusters_to_labels(true_labels, predicted_clusters):
     true_labels = torch.argmax(true_labels, dim=1).cpu().numpy()
     predicted_clusters_max = torch.argmax(predicted_clusters, dim=1).cpu().numpy()
@@ -159,8 +115,6 @@ def pretrain(model, opt, ds, device, epochs, save_dir, is_wandb=True):
         loss_h.add(loss)
         if loss_h.better:
             torch.save(model, f'{save_dir}/fine_tune_AE.pt')
-        # if epoch % 10 == 0:
-        #     plot_rec(model, x, save_dir, epoch)
         if is_wandb:
             wandb.log({"loss_AE": loss.item()})
         print(f'loss : {loss.item():.4f}  min loss : {loss_h.best.item():.4f}')
@@ -300,23 +254,3 @@ def plot(model, save_dir, target='train', epoch=None):
         plt.close()
 
 
-def plot_rec(model, original, save_dir, epoch):
-    # plot reconstructed image
-    with torch.no_grad():
-        _, rec = model(original)
-
-    for i in range(min(5, len(original))):
-        original_img = original[i].cpu().numpy().transpose(1, 2, 0)
-        reconstructed_img = rec[i].cpu().numpy().transpose(1, 2, 0)
-
-        fig, axes = plt.subplots(1, 2, figsize=(8, 4))
-        axes[0].imshow(original_img)
-        axes[0].set_title('Original Image')
-        axes[0].axis('off')
-
-        axes[1].imshow(reconstructed_img)
-        axes[1].set_title('Reconstructed Image')
-        axes[1].axis('off')
-
-        plt.savefig(f'{save_dir}/rec_epoch_{epoch}.png')
-        plt.close()
