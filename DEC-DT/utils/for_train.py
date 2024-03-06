@@ -179,8 +179,8 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, la
         acc_cluster_h.add(acc_cluster)
         print(f'acc cluster : {acc_cluster:.4f}  max acc : {acc_cluster_h.best:.4f}')
         print(f'lr: {opt.param_groups[0]["lr"]}', flush=True)
-        if acc_cluster_h.better:
-            torch.save(model, f'{save_dir}/DEC_{epoch}_best_acc.pt')
+        if loss_h.better:
+            torch.save(model, f'{save_dir}/DEC_best.pt')
         if is_wandb:
             wandb.log({"loss": loss.item(),
                        "loss_kl": kloss / n_batch,
