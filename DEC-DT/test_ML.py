@@ -21,6 +21,13 @@ def get_arg():
     args = parser.parse_args()
     return args
 
+def calculate_diff(df, df_center, feature_name):
+    df['max_pred'] = df['pred'].apply(lambda x: pd.Series(x).idxmax())
+    df_result = df.apply(lambda row: row[feature_name] - df_center.loc[0], axis=1)
+    df[feature_name] = df_result
+    df_result = df.apply(lambda row: row[feature_name] - df_center.loc[1], axis=1)
+    df = pd.concat([df, df_result.add_prefix('other_')], axis=1)
+    return df
 
 def preprocess_data(df, remove, UNSW=None):
     # Function to preprocess the data, including label conversion, splitting, and combining datasets
@@ -60,10 +67,12 @@ def train_decision_tree(X_train, y_train, X_c, y_c, X_test, y_test):
     # Print results
     print('*' * 50)
     print('OOD all cicids2017 test set:')
-    evalXG(tree_classifier, X_test, y_test, name=exp_dir + "/DT_zero_days_")
+    y_probabilities = tree_classifier.predict_proba(X_test)[:, 1]
+    evalXG(y_probabilities, y_test, name=exp_dir + "/DT_zero_days_")
     print('*' * 50)
     print('OOD zero days test set:')
-    evalXG(tree_classifier, X_c, y_c, name=exp_dir + "/DT_test_set_")
+    y_probabilities = tree_classifier.predict_proba(X_c)[:, 1]
+    evalXG(y_probabilities, y_c, name=exp_dir + "/DT_test_set_")
 
 
 def train_xgboost(X_train, y_train, X_c, y_c, X_test, y_test):
@@ -74,11 +83,12 @@ def train_xgboost(X_train, y_train, X_c, y_c, X_test, y_test):
 
     print('*' * 50)
     print('OOD all cicids2017 test set:')
-    evalXG(bst_ood, X_test, y_test, threshold=0.5, name=exp_dir + "/XG_test_set_")
+    y_probabilities = bst_ood.predict_proba(X_test)[:,1]
+    evalXG(y_probabilities, y_test, name=exp_dir + "/XG_zero_days_")
     print('*' * 50)
     print('OOD zero days test set:')
-    evalXG(bst_ood, X_c, y_c, threshold=0.5, name=exp_dir + "/XG_zero_days_")
-
+    y_probabilities = bst_ood.predict_proba(X_c)[:,1]
+    evalXG(y_probabilities, y_c, name=exp_dir + "/XG_test_set_")
 
 def calculate_intra_cluster_distances(point, X, labels, cluster_label):
     # Helper function to calculate distances within a cluster for LoOP
@@ -125,15 +135,18 @@ if __name__ == "__main__":
     exp_dir = os.path.join(arg.save_dir, arg.name)
 
     # Various flags to control which parts of the code to execute
-    DT = False
-    xg = False
+    DT = True
+    xg = True
     do_UNSW = False
     add_Netflow = False
-    LoOP = True
+    LoOP = False
 
     # Read data and define feature and target names
     df_payload = pd.read_csv(os.path.join(exp_dir, f'{arg.name}_result_test.csv'))
+    df_center = pd.read_csv(os.path.join(exp_dir, f'{arg.name}_center.csv'))
     feature_name = ['f_0', 'f_1', 'f_2', 'f_3', 'f_4', 'f_5', 'f_6', 'f_7', 'f_8', 'f_9', 'f_10', 'f_11']  # , 'pred']
+    df_payload = calculate_diff(df_payload, df_center, feature_name)
+    feature_name += ['other_'+f for f in feature_name]
     target_name = ['real_label', 'OOD', 'pred']
     label_classification = ['OOD']
     if add_Netflow:

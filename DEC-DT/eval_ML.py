@@ -23,8 +23,7 @@ def find_optimal_threshold(y_test, y_probabilities):
     return optimal_threshold, best_f1_score, best_accuracy
 
 
-def evalXG(bst, X_test, y_test, index=None, threshold=0.5, name='test'):
-    y_probabilities = bst.predict_proba(X_test)[:, 1]
+def evalXG(y_probabilities, y_test, index=None, threshold=0.5, name='test'):
     if index is not None:
         y_probabilities = y_probabilities[index]
         y_test = y_test.iloc[index]
@@ -43,6 +42,7 @@ def evalXG(bst, X_test, y_test, index=None, threshold=0.5, name='test'):
     disp.plot()
     plt.savefig(f"{name}_OOD.png")
     return preds
+
 
 
 def eval_LoOP(y_test, y_probabilities, threshold=0.5, name='test'):

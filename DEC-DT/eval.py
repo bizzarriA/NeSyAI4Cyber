@@ -2,7 +2,6 @@ import torch
 import pandas as pd
 import numpy as np
 
-from sklearn.metrics import confusion_matrix
 from sklearn.tree import _tree
 
 
@@ -10,7 +9,6 @@ import matplotlib
 
 matplotlib.rcParams.update({'font.size': 16})
 
-from scipy.optimize import linear_sum_assignment
 
 
 
@@ -63,7 +61,9 @@ def eval_DEC(name, OOD_ds, out_dir, test_ds=None):
         df['unique_id'] = ids
         print(np.unique(df.real_label, return_counts=True))
         df.to_csv(out_dir + f'/{name}_result_test.csv', index=False)
-
+        centroids = dec.cluster.center
+        df_center = pd.DataFrame(centroids, columns=feature_names)
+        df_center.to_csv(out_dir + f'/{name}_center.csv', index=False)
 
 def get_rule(tree, feature_names, class_names, n_sample=1000):
     # funtion to get rule from DT
