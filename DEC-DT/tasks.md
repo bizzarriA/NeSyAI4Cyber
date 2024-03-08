@@ -20,6 +20,6 @@ python main.py --name cicids2017_a_b_w --epoch 500 --pre_epoch 500
 
 ### Experiments to do:
 
-- Run DEC (main.py) with different $\alpha, \beta, \omega$ (e.g. [1, 1, 1], [1,1, 0], [1,0,0]) and pre_epoch 100 and epoch 500 (or 1000 ?). 
+- Run DEC (main.py) with different $\alpha, \beta, \omega$ (e.g. [1, 1, 1], [1,1, 0], [1,0,0]) and pre_epoch 100 and epoch 500. 
 
 - after we can use saved output file for "ML part" and some test on "latent space"
