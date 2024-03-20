@@ -12,3 +12,6 @@
 - Sample all the benign and DDoS classes.
 - Change different weights, [a,b,w]
 - Only trained AE in v1 experiment
+
+## Files link
+[Google Drive](https://drive.google.com/drive/folders/1cstayFuoWZbQqjlSN-Cy6W3JNEaLi467?usp=drive_link)
