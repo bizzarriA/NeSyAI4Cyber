@@ -73,8 +73,8 @@ def train_decision_tree(X_train, y_train, X_c, y_c, X_test, y_test):
     print('*' * 50)
     print('OOD zero days test set:')
     y_probabilities = tree_classifier.predict_proba(X_c)[:, 1]
-    acc, auroc = evalXG(y_probabilities, y_c, name=exp_dir + "/DT_test_set_")
-    return acc, auroc
+    f1, auroc = evalXG(y_probabilities, y_c, name=exp_dir + "/DT_test_set_")
+    return f1, auroc
 
 
 def train_xgboost(X_train, y_train, X_c, y_c, X_test, y_test):
@@ -90,8 +90,8 @@ def train_xgboost(X_train, y_train, X_c, y_c, X_test, y_test):
     print('*' * 50)
     print('OOD zero days test set:')
     y_probabilities = bst_ood.predict_proba(X_c)[:, 1]
-    acc, auroc = evalXG(y_probabilities, y_c, name=exp_dir + "/XG_test_set_")
-    return acc, auroc
+    f1, auroc = evalXG(y_probabilities, y_c, name=exp_dir + "/XG_test_set_")
+    return f1, auroc
 
 
 def calculate_intra_cluster_distances(point, X, labels, cluster_label):
@@ -147,7 +147,7 @@ if __name__ == "__main__":
 
     # Read data and define feature and target names
     df_payload = pd.read_csv(os.path.join(exp_dir, f'{arg.name}_result_test.csv'))
-    feature_name = ['f_0', 'f_1', 'f_2', 'f_3', 'f_4', 'f_5', 'f_6', 'f_7', 'f_8', 'f_9', 'f_10', 'f_11']  # , 'pred']
+    feature_name = ['f_0', 'f_1', 'f_2', 'f_3', 'f_4', 'f_5', 'f_6', 'f_7', 'f_8', 'f_9', 'f_10', 'f_11']#, 'pred']
     # df_center = pd.read_csv(os.path.join(exp_dir, f'{arg.name}_center.csv'))
     # df_payload = calculate_diff(df_payload, df_center, feature_name)
     # feature_name += ['other_'+f for f in feature_name]
@@ -156,8 +156,9 @@ if __name__ == "__main__":
     if add_Netflow:
         # if you want add NetFlow information
         df_netflow = pd.read_csv('../../dataset/CICIDS2017/CICIDS2017_netflow_matched.csv')
-        netflow_column = ['sport', 'dsport', 'protocol_m',
-                          'stime_flow', 'duration', 'Total Fwd Packets', 'Total Backward Packets',
+        netflow_column = [ # 'sport', 'dsport', 'protocol_m', 'unique_id'
+                          'stime_flow', 'duration',
+                          'Total Fwd Packets', 'Total Backward Packets',
                           'Total Length of Fwd Packets', 'Total Length of Bwd Packets',
                           'Fwd Packet Length Max', 'Fwd Packet Length Min',
                           'Fwd Packet Length Mean', 'Fwd Packet Length Std',
@@ -180,8 +181,9 @@ if __name__ == "__main__":
                           'Subflow Bwd Bytes', 'Init_Win_bytes_forward',
                           'Init_Win_bytes_backward', 'act_data_pkt_fwd', 'min_seg_size_forward',
                           'Active Mean', 'Active Std', 'Active Max', 'Active Min', 'Idle Mean',
-                          'Idle Std', 'Idle Max', 'Idle Min', 'unique_id']
-        # feature_name += netflow_column
+                          'Idle Std', 'Idle Max', 'Idle Min'
+        ]
+        feature_name += netflow_column
         # merge two dataframe using 'unique_id'
         df = pd.merge(df_payload, df_netflow, on='unique_id', how='left')
         # Encode categorical column
@@ -202,8 +204,8 @@ if __name__ == "__main__":
     # remove = [14, 13, 12, 10, 8, 1]
     AUROC_DT = []
     AUROC_XG = []
-    acc_dt = []
-    acc_xg = []
+    f1_dt = []
+    f1_xg = []
     for attack in remove:
         # Loop over attacks to evaluate DT, XGBoost and LoOP
         print('*' * 50)
@@ -214,18 +216,18 @@ if __name__ == "__main__":
         if DT:
             print('*' * 50)
             print('Decision Tree:')
-            acc, auroc = train_decision_tree(X_train, y_train[label_classification], X_c, y_c[label_classification], X_test,
+            f1, auroc = train_decision_tree(X_train, y_train[label_classification], X_c, y_c[label_classification], X_test,
                                     y_test[label_classification])
             AUROC_DT.append(auroc)
-            acc_dt.append(acc)
+            f1_dt.append(f1)
 
         if xg:
             print('*' * 50)
             print('XGboost:')
-            acc, auroc = train_xgboost(X_train, y_train[label_classification], X_c, y_c[label_classification], X_test,
+            f1, auroc = train_xgboost(X_train, y_train[label_classification], X_c, y_c[label_classification], X_test,
                               y_test[label_classification])
             AUROC_XG.append(auroc)
-            acc_xg.append(acc)
+            f1_xg.append(f1)
 
         if LoOP:
             # Set parameters
@@ -246,23 +248,23 @@ if __name__ == "__main__":
         if DT:
             print('*' * 50)
             print('Decision Tree:')
-            acc, auroc = train_decision_tree(X_train, y_train[label_classification], X_c, y_c[label_classification], X_test,
+            f1, auroc = train_decision_tree(X_train, y_train[label_classification], X_c, y_c[label_classification], X_test,
                                     y_test[label_classification])
             AUROC_DT.append(auroc)
-            acc_dt.append(acc)
+            f1_dt.append(f1)
 
         if xg:
             print('*' * 50)
             print('XGboost:')
-            acc, auroc = train_xgboost(X_train, y_train[label_classification], X_c, y_c[label_classification], X_test,
+            f1, auroc = train_xgboost(X_train, y_train[label_classification], X_c, y_c[label_classification], X_test,
                               y_test[label_classification])
             AUROC_XG.append(auroc)
-            acc_xg.append(acc)
+            f1_xg.append(f1)
 
     print('*' * 50)
     print('AUROC:')
-    print("DT: [", ', '.join(['{:.2f}'.format(auroc) for auroc in AUROC_DT]), "]")#, '{:.2f}'.format(np.mean(AUROC_DT)), '{:.2f}'.format(np.max(AUROC_DT)), '{:.2f}'.format(np.min(AUROC_DT)))
-    print("XG: [", ', '.join(['{:.2f}'.format(auroc) for auroc in AUROC_XG]), "]")#, '{:.2f}'.format(np.mean(AUROC_XG)), '{:.2f}'.format(np.max(AUROC_XG)), '{:.2f}'.format(np.min(AUROC_XG)))
-    print('Accuracy:')
-    print("DT: [", ', '.join(['{:.2f}'.format(auroc) for auroc in acc_dt]), "]")#, '{:.2f}'.format(np.mean(acc_dt)))#, '{:.2f}'.format(np.max(acc_dt)), '{:.2f}'.format(np.min(acc_dt)))
-    print("XG: [", ', '.join(['{:.2f}'.format(auroc) for auroc in acc_xg]), "]")#, '{:.2f}'.format(np.mean(acc_xg)))#, '{:.2f}'.format(np.max(acc_xg)), '{:.2f}'.format(np.min(acc_xg)))
+    print("DT: [", ', '.join(['{:.4f}'.format(auroc) for auroc in AUROC_DT]), "]")#, '{:.2f}'.format(np.mean(AUROC_DT)), '{:.2f}'.format(np.max(AUROC_DT)), '{:.2f}'.format(np.min(AUROC_DT)))
+    print("XG: [", ', '.join(['{:.4f}'.format(auroc) for auroc in AUROC_XG]), "]")#, '{:.2f}'.format(np.mean(AUROC_XG)), '{:.2f}'.format(np.max(AUROC_XG)), '{:.2f}'.format(np.min(AUROC_XG)))
+    print('f1 score:')
+    print("DT: [", ', '.join(['{:.4f}'.format(auroc) for auroc in f1_dt]), "]")#, '{:.2f}'.format(np.mean(acc_dt)))#, '{:.2f}'.format(np.max(acc_dt)), '{:.2f}'.format(np.min(acc_dt)))
+    print("XG: [", ', '.join(['{:.4f}'.format(auroc) for auroc in f1_xg]), "]")#, '{:.2f}'.format(np.mean(acc_xg)))#, '{:.2f}'.format(np.max(acc_xg)), '{:.2f}'.format(np.min(acc_xg)))

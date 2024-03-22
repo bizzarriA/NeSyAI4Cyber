@@ -33,7 +33,8 @@ def evalXG(y_probabilities, y_test, index=None, threshold=0.5, name='test'):
     print(f"\tthreshold:{threshold}")
     acc = accuracy_score(y_test, preds)
     print(f"\tacc: {acc}")
-    print(f"\tf1-score: {f1_score(y_test, preds)}")
+    f1 = f1_score(y_test, preds)
+    print(f"\tf1-score: {f1}")
     n_class = len(np.unique(y_test))
     if n_class > 1:
         auroc = roc_auc_score(y_test, y_probabilities)
@@ -45,7 +46,31 @@ def evalXG(y_probabilities, y_test, index=None, threshold=0.5, name='test'):
     disp = ConfusionMatrixDisplay(confusion_matrix=cm)
     disp.plot()
     plt.savefig(f"{name}_OOD.png")
-    return acc, auroc
+    #
+    # TNR, TPR = true_negative_rate(y_probabilities, y_test)
+    #
+    # print(f"True Negative Rate (TNR) @ 95% TPR: {TNR} (@{TPR})")
+
+    return f1, auroc
+
+
+
+def true_negative_rate(probs, labels, specificity=0.95):
+
+    specificity_val = 0.0
+
+    # Adattamento del threshold per ottenere il 95% di specificità
+    threshold = 0.3
+    while specificity_val < specificity and threshold > 0:
+        preds = [0 if prob < threshold else 1 for prob in probs]
+        tn, fp, fn, tp = confusion_matrix(labels, preds).ravel()
+        specificity_val = tp / (tp + fn) if (tp + fn) != 0 else 0.0
+        threshold -= 0.001
+    print(threshold+0.001)
+    # Calcolo di TNR
+    TNR = tn / (tn + fp) if (tn + fp) != 0 else 0.0
+    return TNR, specificity_val
+
 
 
 
