@@ -10,7 +10,45 @@ import matplotlib
 matplotlib.rcParams.update({'font.size': 16})
 
 
+def eval_multiclass(name, test_ds, out_dir):
+    # evaluate DEC and print {name}_test_multiclass.csv - it is input file for next step (ML step)
+    device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
+    print(f"{name} test multiclass")
+    print()
+    print('*' * 50)
+    print('load the best DEC ...')
+    dec = torch.load(f'{out_dir}/DEC.pt', device)
+    print('Evaluate ...')
+    print('*' * 50)
+    dec.eval()
+    feature, y, pred, ids = [], [], [], []
+    with torch.no_grad():
+        for batch in test_ds:
+            data, labels, id = batch
+            data = data.to(device)
+            x = dec.encoder(data)
+            labels = labels.to(device)
+            feature.append(x)
+            y.append(labels)
+            ids.append(id)
+        feature = torch.cat(feature)
+        y = torch.cat(y).cpu()
+        ids = torch.cat(ids).cpu()
+        pred = dec.cluster(feature)[:, 1].cpu().numpy()
+        feature = feature.cpu()
+
+        print('save csv ...')
+        feature_names = [f"f_{i}" for i in range(feature.shape[1])]
+        df = pd.DataFrame(feature, columns=feature_names)
+        df['real_label'] = y
+        df['pred'] = pred
+        df['unique_id'] = ids
+        print(np.unique(df.real_label, return_counts=True))
+        df.to_csv(out_dir + f'/{name}_result_multiclass.csv', index=False)
+        centroids = dec.cluster.center
+        df_center = pd.DataFrame(centroids, columns=feature_names)
+        df_center.to_csv(out_dir + f'/{name}_center_multiclass.csv', index=False)
 
 def eval_DEC(name, OOD_ds, out_dir, test_ds=None):
     # evaluate DEC and print {name}_test_result.csv - it is input file for next step (ML step)

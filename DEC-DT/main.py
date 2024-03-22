@@ -15,7 +15,7 @@ import wandb
 
 from utils import load_cyber
 from train import train_DEC
-from eval import eval_DEC
+from eval import eval_DEC, eval_multiclass
 
 
 def get_arg():
@@ -58,9 +58,12 @@ def main():
 
     csv_path = 'dataset/CICIDS2017/payload_test.csv'
     test_ds = load_cyber(csv_path, arg.bs, num_worker=arg.worker)
-
-    csv_path = 'dataset/CICIDS2017/zero_day.csv'
-    ood_ds = load_cyber(csv_path, arg.bs, num_worker=arg.worker)
+    try:
+        csv_path = 'dataset/CICIDS2017/zero_day.csv'
+        ood_ds = load_cyber(csv_path, arg.bs, num_worker=arg.worker)
+    except Exception:
+        ood_ds = None
+        print("No zero-day dataset found.")
 
     if not arg.no_train:
         path_train = 'dataset/CICIDS2017/payload_train.csv'
@@ -87,7 +90,10 @@ def main():
         del tr_ds, val_ds  # Free up memory
 
     # evaluate test set and zero days. it produces the input file for next step (ML step)
-    eval_DEC(arg.name, ood_ds, output_dir, test_ds=test_ds)
+    if ood_ds is None:
+        eval_multiclass(arg.name, output_dir, test_ds=test_ds)
+    else:
+        eval_DEC(arg.name, ood_ds, output_dir, test_ds=test_ds)
 
     del test_ds, ood_ds  # Free up memory
 
