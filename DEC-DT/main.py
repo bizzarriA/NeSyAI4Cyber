@@ -27,7 +27,8 @@ def get_arg():
     arg.add_argument('--epoch', type=int, default=200, help='epochs for train DEC')
     arg.add_argument('-k', type=int, default=2, help='num of clusters')
     arg.add_argument('--worker', default=4, type=int, help='num of workers')
-    arg.add_argument('--dir', default='NeSyAI4Cyber/DEC-DT/', type=str)
+    arg.add_argument('--dir', default='NeSyAI4Cyber/DEC-DT/', type=str, help="project dir")
+    arg.add_argument('--dataset', default='dataset/CICIDS2017/multiclass/', type=str, help="Dataset Dir")
     arg.add_argument('--no_train', action='store_true')
     arg = arg.parse_args()
     return arg
@@ -56,20 +57,20 @@ def main():
         sys.stderr = sys.stdout
     print(f"{arg.name} test for pretrain: {arg.pre_epoch} epochs and train: {arg.epoch} epochs")
 
-    csv_path = 'dataset/CICIDS2017/payload_test.csv'
+    csv_path = arg.dataset + 'payload_test.csv'
     test_ds = load_cyber(csv_path, arg.bs, num_worker=arg.worker)
     try:
-        csv_path = 'dataset/CICIDS2017/zero_day.csv'
+        csv_path = arg.dataset + 'zero_day.csv'
         ood_ds = load_cyber(csv_path, arg.bs, num_worker=arg.worker)
     except Exception:
         ood_ds = None
         print("No zero-day dataset found.")
 
     if not arg.no_train:
-        path_train = 'dataset/CICIDS2017/payload_train.csv'
+        path_train = arg.dataset + 'payload_train.csv'
         tr_ds = load_cyber(path_train, arg.bs, num_worker=arg.worker)
 
-        path_val = 'dataset/CICIDS2017/payload_val.csv'
+        path_val = arg.dataset + 'payload_val.csv'
         val_ds = load_cyber(path_val, arg.bs, num_worker=arg.worker)
 
         try:
