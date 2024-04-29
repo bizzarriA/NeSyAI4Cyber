@@ -11,6 +11,8 @@
   - *filter_columns(df)*: This function removes unnecessary columns from df.
   
   - *load_cyber*: Creates a *DataLoader* from *PayloadDataset*.
+  
+  - *load_benchamrk*: create *DataLoader* for benchmark dataset (mnist and cifar), here you can select the In-Distribution class (*target_classes*)
 
 - **utils/for_eval.py**: This file defines some useful functions to evaluate DEC, such as accuracy and printing a confusion matrix.
 
@@ -57,5 +59,7 @@
 - **benchmark.py**: This is the main file for benchmark test where you set the dataset path, WandB configurations, and initiate training and evaluation. Utilize `load_benchmark` from `utils/data.py` to load the dataset. Use `train_DEC` from `train.py` to train and pretrain DEC. Employ `evaluate_DEC` from `eval.py` to evaluate DEC and produce a .csv file with predictions and extract features, which serve as input for `evaluate_ML.py`.
 
 - **ML_benchmark.py**: This file represents the second part of the project. It takes the output file of *eval_DEC* as input and applies *XGBoost*.
+
+- **utils/benchmark_data/\*** in this directory we have all python file that define benchmark dataset, so far we hav only mnist and cifar
 
 **INFO**: All results during training and testing are saved in the *results* directory. The argument *--name* is crucial because it is the name of the sub-directory in *results*. During the ML phase and test phase, the --name must be the same.
