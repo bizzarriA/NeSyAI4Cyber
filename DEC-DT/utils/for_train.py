@@ -62,7 +62,7 @@ def get_initial_center(model, ds, device, n_cluster):
         feature = []
         for x, _, _ in ds:
             x = x.to(device)
-            feature.append(model.encoder(x).cpu())
+            feature.append(model(x).cpu())
 
     kmeans = KMeans(n_cluster).fit(torch.cat(feature).numpy())
     center = Parameter(torch.tensor(kmeans.cluster_centers_,

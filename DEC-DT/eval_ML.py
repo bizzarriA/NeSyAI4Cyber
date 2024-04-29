@@ -3,6 +3,7 @@ from sklearn.metrics import roc_auc_score, confusion_matrix, accuracy_score, f1_
 
 import matplotlib.pyplot as plt
 
+
 def find_optimal_threshold(y_test, y_probabilities):
     thresholds = np.arange(0.0, 1.0, 0.1)
     best_f1_score = 0
@@ -15,20 +16,22 @@ def find_optimal_threshold(y_test, y_probabilities):
         f1 = f1_score(y_test, preds)
         accuracy = accuracy_score(y_test, preds)
 
-        if f1 > best_accuracy:
+        if f1 > best_f1_score:
             best_f1_score = f1
             best_accuracy = accuracy
             optimal_threshold = threshold
 
-    return optimal_threshold, best_f1_score, best_accuracy
+    return optimal_threshold  # , best_f1_score, best_accuracy
 
 
-def evalXG(y_probabilities, y_test, index=None, threshold=0.5, name='test'):
+def evalXG(bst, X_test, y_test, index=None, name='test'):
+    y_probabilities = bst.predict_proba(X_test)[:, 1]
     if index is not None:
         y_probabilities = y_probabilities[index]
         y_test = y_test.iloc[index]
     if name == 'UNSW':
         y_probabilities = np.concatenate([y_probabilities, np.random.rand(100)])
+    threshold = 0.5  # find_optimal_threshold(y_test, y_probabilities)
     preds = [0 if prob < threshold else 1 for prob in y_probabilities]
     print(f"\tthreshold:{threshold}")
     acc = accuracy_score(y_test, preds)
@@ -51,12 +54,10 @@ def evalXG(y_probabilities, y_test, index=None, threshold=0.5, name='test'):
     #
     # print(f"True Negative Rate (TNR) @ 95% TPR: {TNR} (@{TPR})")
 
-    return f1, auroc
-
+    return auroc
 
 
 def true_negative_rate(probs, labels, specificity=0.95):
-
     specificity_val = 0.0
 
     # Adattamento del threshold per ottenere il 95% di specificità
@@ -66,12 +67,10 @@ def true_negative_rate(probs, labels, specificity=0.95):
         tn, fp, fn, tp = confusion_matrix(labels, preds).ravel()
         specificity_val = tp / (tp + fn) if (tp + fn) != 0 else 0.0
         threshold -= 0.001
-    print(threshold+0.001)
+    print(threshold + 0.001)
     # Calcolo di TNR
     TNR = tn / (tn + fp) if (tn + fp) != 0 else 0.0
     return TNR, specificity_val
-
-
 
 
 def eval_LoOP(y_test, y_probabilities, threshold=0.5, name='test'):

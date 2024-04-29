@@ -8,7 +8,7 @@ from utils import (set_data_plot, plot,
                    pretrain, train, get_initial_center,
                    accuracy)
 
-def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1, is_wandb=True):
+def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1, is_wandb=True, n_input=1500):
 
     # for visualize
     set_data_plot(tr_ds, val_ds, device)
@@ -16,7 +16,7 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1, 
     # train autoencoder
     t0 = time()
     if arg.pre_epoch > 0:
-        ae = AutoEncoder(1500).to(device)
+        ae = AutoEncoder(n_input).to(device)
         print(f'\nAE param: {sum(p.numel() for p in ae.parameters()) / 1e6:.2f} M', flush=True)
         opt = AdamW(ae.parameters())
         pretrain(ae, opt, tr_ds, device, arg.pre_epoch, output_dir, is_wandb=is_wandb)
@@ -27,10 +27,10 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1, 
     try:
         ae = torch.load(f'{output_dir}/fine_tune_AE.pt', device)
     except FileNotFoundError:
-        print(f'{output_dir}/fine_tune_AE.pt not found!\nCreate new AE from scratch, without pretrain...')
-        ae = AutoEncoder(1500).to(device)
+        print(f'{output_dir}/fine_tune_AE.pt not found!\nI\'m creating new AE from scratch, without pretrain...')
+        ae = AutoEncoder(n_input).to(device)
 
-    center = get_initial_center(ae, tr_ds, device, arg.k)
+    center = get_initial_center(ae.encoder, tr_ds, device, arg.k)
     t3 = time()
 
     # train dec

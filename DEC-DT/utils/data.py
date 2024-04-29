@@ -1,10 +1,9 @@
 import torch
-from torchvision import datasets
-from torch.utils.data import Dataset, IterableDataset, DataLoader, random_split, ConcatDataset
+from torch.utils.data import Dataset, DataLoader, random_split
+from .benchmark_data import ADCIFAR10, ADMNIST
 
 import numpy as np
 import pandas as pd
-
 
 class PayloadDataset(Dataset):
     def __init__(self,  csv_path, batch_size=64, transform=None):
@@ -51,4 +50,50 @@ def load_cyber(csv_path, batch_size, num_worker=4):
                     pin_memory=True,
                     drop_last=True)
     return ds
+
+
+### Benchmark
+
+DS_CHOICES = {  # list of implemented datasets (most can also be used as OE)
+    'cifar10': {
+        'class': ADCIFAR10, 'default_size': 32, 'no_classes': 10,
+        'str_labels': ['airplane', 'automobile', 'bird', 'cat', 'deer', 'dog', 'frog', 'horse', 'ship', 'truck'],
+    },
+    'mnist': {
+        'class': ADMNIST, 'default_size': 28, 'no_classes': 10,
+        'str_labels': [
+          "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"
+        ]
+    },
+
+}
+
+
+def load_benchmark(name, batch_size, root='../dataset/data', num_worker=4, target_classes=[0, 1], transform=None):
+    assert name in DS_CHOICES, f'{name} is not in {DS_CHOICES}'
+    ds_train = DS_CHOICES[name]['class'](root, train=True, transform=transform,
+                                         target_classes=target_classes)
+    ds_test = DS_CHOICES[name]['class'](root, train=False, transform=transform,
+                                        target_classes=target_classes)
+    n_train = int(len(ds_train) * 0.9)
+    n_val = len(ds_train) - n_train
+    # ds_test = ConcatDataset([ds_test, ds_train])
+    ds_train, ds_val = random_split(ds_train, [n_train, n_val])
+    ds_train = DataLoader(ds_train,
+                          batch_size,
+                          num_workers=num_worker,
+                          # drop_last=True
+                          )
+    ds_val = DataLoader(ds_val,
+                        batch_size,
+                        num_workers=num_worker,
+                        # drop_last=True
+                        )
+    ds_test = DataLoader(ds_test,
+                         batch_size,
+                         num_workers=num_worker,
+                         # drop_last=True
+                         )
+    return ds_train, ds_val, ds_test
+
 

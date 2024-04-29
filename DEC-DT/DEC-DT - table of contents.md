@@ -1,6 +1,6 @@
 # DEC-DT - Table of Contents
 
-- **main.py**: This is the main file where you set the dataset path, WandB configurations, and initiate training and evaluation. Utilize `load_cyber` from `utils/data.py` to load the dataset. Use `train_DEC` from `train.py` to train and pretrain DEC. Employ `evaluate_DEC` from `evaluate.py` to evaluate DEC and produce a .csv file with predictions and extract features, which serve as input for `evaluate_ML.py`.
+### Base file
 
 - **utils/data.py**: This file is for loading and managing the dataset.
   
@@ -40,12 +40,22 @@
 
 - **eval.py**: This file defines the *eval_DEC* function. This function infers DEC and saves the soft assignment of cluster $q$, the extracted features $z$, the label $y$, a flag for OOD or ID, and the *unique_id* for possible integration with NetFlow.
 
+- **eval_ML.py**: This file contains useful functions to evaluate and print results from ML techniques used in *test_ML.py*.
+  
+  ### Cyber part
+
+- **main.py**: This is the main file where you set the dataset path, WandB configurations, and initiate training and evaluation. Utilize `load_cyber` from `utils/data.py` to load the dataset. Use `train_DEC` from `train.py` to train and pretrain DEC. Employ `evaluate_DEC` from `eval.py` to evaluate DEC and produce a .csv file with predictions and extract features, which serve as input for `evaluate_ML.py`.
+
 - **split_CICIDS2017.py**: This file takes the *CICIDS2017_payload_matched.csv* file, loads it in chunks (because it's very huge), defines the *zero days* class, subsamples the dataset, and splits it into train-val-test-zero_day. I subsampled the benign and DoS Hulk attacks because they are larger than others.
 
 - **stats_dataset.py**: This file is only for reading the dataset and printing the number of samples for each class.
 
 - **test_ML.py**: This file represents the second part of the project. It takes the output file of *eval_DEC* as input and applies various ML techniques, including *XGBoost*, *Decision Tree*, and [LoOP](https://www.dbs.ifi.lmu.de/Publikationen/Papers/LoOP1649.pdf). This phase is a crucial extension following the completion of the DEC phase, where the focus shifts to further analysis using traditional machine learning approaches. Please note that this function is still a work in progress, especially the last part.
+  
+  ### Benchmark part
 
-- **eval_ML.py**: This file contains useful functions to evaluate and print results from ML techniques used in *test_ML.py*.
+- **benchmark.py**: This is the main file for benchmark test where you set the dataset path, WandB configurations, and initiate training and evaluation. Utilize `load_benchmark` from `utils/data.py` to load the dataset. Use `train_DEC` from `train.py` to train and pretrain DEC. Employ `evaluate_DEC` from `eval.py` to evaluate DEC and produce a .csv file with predictions and extract features, which serve as input for `evaluate_ML.py`.
+
+- **ML_benchmark.py**: This file represents the second part of the project. It takes the output file of *eval_DEC* as input and applies *XGBoost*.
 
 **INFO**: All results during training and testing are saved in the *results* directory. The argument *--name* is crucial because it is the name of the sub-directory in *results*. During the ML phase and test phase, the --name must be the same.
