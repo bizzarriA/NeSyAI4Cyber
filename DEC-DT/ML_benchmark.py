@@ -59,18 +59,18 @@ def train_decision_tree(X_train, y_train, X_c, y_c, X_test, y_test):
     print('OOD zero days test set:')
     evalXG(tree_classifier, X_c, y_c, name=exp_dir + "/DT_test_set_")
 
-def grid_search_xgboost(X_train, y_train, X_c, y_c, X_test, y_test):
+def grid_search_xgboost(X_train, y_train, X_c, y_c, y_c_real, attack=0):
     # Definisci la griglia dei parametri da cercare
     param_grid = {
-        'n_estimators': range(2, 200, 10),#[2, 3, 4, 5, 6, 7, 8, 9],
-        'max_depth': range(2, 12, 5)#[2, 3, 4, 5, 6, 7, 8]
+        'n_estimators': range(2, 100, 1),#[2, 3, 4, 5, 6, 7, 8, 9],
+        'max_depth': range(2, 50, 1)#[2, 3, 4, 5, 6, 7, 8]
     }
 
     # Inizializza il classificatore XGBoost
     xgb = XGBClassifier(objective='binary:logistic')
 
     # Inizializza GridSearchCV
-    grid_search = GridSearchCV(estimator=xgb, param_grid=param_grid, cv=3, n_jobs=-1)
+    grid_search = GridSearchCV(estimator=xgb, param_grid=param_grid, cv=3, n_jobs=-1, scoring='roc_auc')
 
     # Esegui la grid search sui dati di addestramento
     grid_search.fit(X_train, y_train)
@@ -84,7 +84,7 @@ def grid_search_xgboost(X_train, y_train, X_c, y_c, X_test, y_test):
 
     print('*' * 50)
     print('OOD zero days test set utilizzando i migliori parametri:')
-    return evalXG(best_xgb, X_c, y_c, name=exp_dir + "/XG_zero_days_best_params_")
+    return evalXG(best_xgb, X_c, y_c, y_c_real, name=f"results/mnist/{attack}_{grid_search.best_params_['n_estimators']}_{grid_search.best_params_['max_depth']}")
 
 
 def train_xgboost(X_train, y_train, X_c, y_c, X_test, y_test):
@@ -110,8 +110,8 @@ if __name__ == "__main__":
     feature_name = [f"f_{i}" for i in range(0, 10)]
     target_name = ['real_label', 'OOD']
     if arg.name == 'mnist':
-        normal_classes = [0, 1, 2, 3, 4]
-        remove = [9, 8, 7, 6, 5]
+        normal_classes = [0, 1, 2, 3, 4, 6, 5]
+        remove = [9, 8, 7]
     else:
         print('invalid --name')
         exit()
@@ -125,6 +125,6 @@ if __name__ == "__main__":
 
         X_train, y_train, X_c, y_c, X_test, y_test = preprocess_data(df, [r])
 
-        auroc.append(grid_search_xgboost(X_train, y_train['OOD'], X_c, y_c['OOD'], X_test, y_test['OOD']))
+        auroc.append(grid_search_xgboost(X_train, y_train['OOD'], X_c, y_c['OOD'], y_c['real_label'], attack=r))
 
     print(auroc)

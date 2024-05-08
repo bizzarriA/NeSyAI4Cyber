@@ -6,7 +6,7 @@ from torch.optim import SGD, AdamW
 from utils import (set_data_plot, plot,
                    AutoEncoder, DEC,
                    pretrain, train, get_initial_center,
-                   accuracy)
+                   accuracy, AEConv)
 
 def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1, is_wandb=True, n_input=1500):
 
@@ -16,7 +16,7 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1, 
     # train autoencoder
     t0 = time()
     if arg.pre_epoch > 0:
-        ae = AutoEncoder(n_input).to(device)
+        ae = AEConv().to(device) #AutoEncoder(n_input).to(device)
         print(f'\nAE param: {sum(p.numel() for p in ae.parameters()) / 1e6:.2f} M', flush=True)
         opt = AdamW(ae.parameters())
         pretrain(ae, opt, tr_ds, device, arg.pre_epoch, output_dir, is_wandb=is_wandb)
@@ -55,4 +55,3 @@ def train_DEC(arg, tr_ds, val_ds, device, output_dir, alpha=1, beta=1, omega=1, 
     print(f'\ntrain AE time: {t1 - t0:.2f} s', flush=True)
     print(f'get inititial time: {t3 - t2:.2f} s', flush=True)
     print(f'train DEC time: {t5 - t4:.2f} s', flush=True)
-

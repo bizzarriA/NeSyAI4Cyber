@@ -51,7 +51,7 @@ def main():
         transforms.ToTensor(),
         nn.Flatten(0)
     ])
-    tr_ds, val_ds, test_ds = load_benchmark(arg.name, arg.bs, root='../dataset/taralli/', transform=transform, num_worker=arg.worker, target_classes=[0,1,2,3,4])
+    tr_ds, val_ds, test_ds = load_benchmark(arg.name, arg.bs, root='../../dataset/data/', transform=transform, num_worker=arg.worker, target_classes=[0,1,2,3,4,5,6])
     print("N sample of training dataset:", len(tr_ds.dataset))
     print("N sample of validation dataset:", len(val_ds.dataset))
     #sys.path.append('../anomaly-detection-mvtec')
