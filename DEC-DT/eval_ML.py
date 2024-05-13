@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 def find_optimal_threshold(y_test, y_probabilities):
-    thresholds = np.arange(0.0, 1.0, 0.1)
+    thresholds = np.arange(0.1, 1.0, 0.1)
     best_f1_score = 0
     best_accuracy = 0
     optimal_threshold = 0
@@ -32,13 +32,14 @@ def evalXG(bst, X_test, y_test, y_real, index=None, name="attack_estimators_dept
     if name == 'UNSW':
         y_probabilities = np.concatenate([y_probabilities, np.random.rand(100)])
     feature_names = [f"f_{i}" for i in range(X_test.shape[1])]
+    threshold = find_optimal_threshold(y_test, y_probabilities)
+    preds = [0 if prob < threshold else 1 for prob in y_probabilities]
     df = pd.DataFrame(X_test, columns=feature_names)
     df['prob_XGB'] = y_probabilities
     df['OOD'] = np.array(y_test)
     df['real_label'] = np.array(y_real)
+    df['pred_XGB'] = preds
     df.to_csv(f"{name}_XGBoost_output.csv")
-    threshold = 0.5  # find_optimal_threshold(y_test, y_probabilities)
-    preds = [0 if prob < threshold else 1 for prob in y_probabilities]
     print(f"\tthreshold:{threshold}")
     acc = accuracy_score(y_test, preds)
     print(f"\tacc: {acc}")

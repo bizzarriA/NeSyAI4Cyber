@@ -33,6 +33,27 @@ class PayloadDataset(Dataset):
     def __len__(self):
         return len(self.csv)
 
+class DataFromDF(Dataset):
+    def __init__(self,  csv_path, train=True, transform=None):
+        self.csv = pd.read_csv(csv_path)
+        self.transform = transform
+        self.data = []
+        self.labels = []
+        for _, row in self.csv.iterrows():
+            if row['OOD'] == 0:
+                self.data.append(torch.tensor(row[[f"f_{i}" for i in range(10)]], dtype=torch.float32))
+                self.labels.append(torch.tensor(row['real_label'], dtype=torch.int))
+
+    def __getitem__(self, idx):
+        img = self.data[idx]
+        if self.transform:
+            img = self.transform(img)
+        label = self.labels[idx]
+
+        return img, label
+
+    def __len__(self):
+        return len(self.labels)
 
 def filter_columns(df):
     selected_columns = [col for col in df.columns if col.startswith("payload_byte_") or col == "label" or col == 'unique_id']
@@ -97,3 +118,25 @@ def load_benchmark(name, batch_size, root='../dataset/data', num_worker=4, targe
     return ds_train, ds_val, ds_test
 
 
+def load_z(path, batch_size, num_worker=2, transform=None):
+    ds = DataFromDF(path, transform)
+    n_train = int(len(ds) * 0.7)
+    n_val = int(len(ds) * 0.1)
+    n_test = len(ds) - n_train - n_val
+    ds_train, ds_val, ds_test = random_split(ds, [n_train, n_val, n_test])
+    ds_train = DataLoader(ds_train,
+                          batch_size,
+                          num_workers=num_worker,
+                          # drop_last=True
+                          )
+    ds_val = DataLoader(ds_val,
+                        batch_size,
+                        num_workers=num_worker,
+                        # drop_last=True
+                        )
+    ds_test = DataLoader(ds_test,
+                         batch_size,
+                         num_workers=num_worker,
+                         # drop_last=True
+                         )
+    return ds_train, ds_val, ds_test

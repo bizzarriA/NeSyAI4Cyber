@@ -153,3 +153,19 @@ class DEC(nn.Module):
         x = self.cluster(z)
         pred = None # self.classifier(z)
         return x, pred
+
+class classifier(nn.Module):
+    def __init__(self, encoder,  n_class=7):
+        super().__init__()
+        self.encoder = encoder
+        self.classifier = nn.Sequential(
+            nn.Dropout1d(),
+            nn.Linear(10, 50),
+            nn.Linear(50, n_class),
+            nn.Softmax(dim=-1)
+        )
+
+    def forward(self, x):
+        z = self.encoder(x)
+        p = self.classifier(z)
+        return p

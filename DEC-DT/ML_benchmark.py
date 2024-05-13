@@ -29,17 +29,18 @@ def preprocess_data(df, remove):
     print(np.unique(df_c.OOD, return_counts=True), np.unique(df_train.OOD, return_counts=True))
     # Convert labels to binary in df_train and df_c
     # Convert labels to binary in df_train and df_c using loc
-    X = df_train[feature_name]
-    y = df_train[target_name]
 
     # Split data into train and test and add zero days to the test set
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.8, random_state=42)
+    df_train, df_test = train_test_split(df_train, test_size=0.8, random_state=42)
+    X_train = df_train[feature_name]
+    y_train = df_train[target_name]
 
-    # X_test = pd.concat([X_test, df_c[feature_name]])
-    # y_test = pd.concat([y_test, df_c[target_name]])
+    df_balance = df_test.sample(n=len(df_c), replace=True)
+    X_test = df_test[feature_name]
+    y_test = df_test[target_name]
 
-    X_c = pd.concat([df_c[feature_name], X_test[y_test['OOD'] == 0].sample(n=len(df_c), replace=True)])
-    y_c = pd.concat([df_c[target_name], y_test[y_test['OOD'] == 0].sample(n=len(df_c), replace=True)])
+    X_c = pd.concat([df_c[feature_name], df_balance[feature_name]])
+    y_c = pd.concat([df_c[target_name], df_balance[target_name]])
 
     return X_train, y_train, X_c, y_c, X_test, y_test
 
@@ -62,15 +63,15 @@ def train_decision_tree(X_train, y_train, X_c, y_c, X_test, y_test):
 def grid_search_xgboost(X_train, y_train, X_c, y_c, y_c_real, attack=0):
     # Definisci la griglia dei parametri da cercare
     param_grid = {
-        'n_estimators': range(2, 100, 1),#[2, 3, 4, 5, 6, 7, 8, 9],
-        'max_depth': range(2, 50, 1)#[2, 3, 4, 5, 6, 7, 8]
+        'n_estimators': range(10, 91, 1),#[2, 3, 4, 5, 6, 7, 8, 9],
+        'max_depth': range(2, 6, 1)#[2, 3, 4, 5, 6, 7, 8]
     }
 
     # Inizializza il classificatore XGBoost
     xgb = XGBClassifier(objective='binary:logistic')
 
     # Inizializza GridSearchCV
-    grid_search = GridSearchCV(estimator=xgb, param_grid=param_grid, cv=3, n_jobs=-1, scoring='roc_auc')
+    grid_search = GridSearchCV(estimator=xgb, param_grid=param_grid, cv=3, n_jobs=-1, scoring='roc_auc', verbose=1)
 
     # Esegui la grid search sui dati di addestramento
     grid_search.fit(X_train, y_train)
