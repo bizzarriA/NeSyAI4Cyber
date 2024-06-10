@@ -8,6 +8,8 @@ import pandas as pd
 from sklearn.metrics import accuracy_score
 from torchvision import transforms
 
+from utils import AEConv
+
 output_dir = 'results/mnist/'
 
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -19,8 +21,9 @@ if __name__ == '__main__':
     try:
         ae = torch.load(f'{output_dir}/fine_tune_AE.pt', device)
     except FileNotFoundError:
+        ae = AEConv().to(device)
         print(f'{output_dir}/fine_tune_AE.pt not found!')
-        exit()
+        # exit()
 
     transform = transforms.Compose([
         transforms.ToTensor(),
@@ -36,6 +39,7 @@ if __name__ == '__main__':
     train_loss_h, train_acc_h, val_loss_h, val_acc_h = History('min'), History('max'), History('min'), History('max')
     epochs = 2
     model = classifier(ae.encoder, n_class=7)
+    print(model)
     opt = torch.optim.Adamax(model.parameters())
     #opt = SGD(model.parameters(), 0.01, 0.9, nesterov=True)
 
@@ -90,7 +94,7 @@ if __name__ == '__main__':
                 pred_val = model(x_val)
                 labels_val = nn.functional.one_hot(labels_val.to(torch.int64), num_classes=7).float().to(device)
                 loss_val = torch.nn.functional.cross_entropy(pred_val, labels_val)
-                acc_val = accuracy_score(labels_val.argmax(dim=1), pred_val.argmax(dim=1))
+                acc_val =  accuracy_score(labels_val.argmax(dim=1), pred_val.argmax(dim=1))
                 val_loss += loss_val.item()
                 val_acc += acc_val
                 print(f'Validation: {i}/{n_batch_val}', end='\r')

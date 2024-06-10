@@ -102,11 +102,13 @@ def load_benchmark(name, batch_size, root='../dataset/data', num_worker=4, targe
     ds_train, ds_val = random_split(ds_train, [n_train, n_val])
     ds_train = DataLoader(ds_train,
                           batch_size,
+                          shuffle=True,
                           num_workers=num_worker,
                           # drop_last=True
                           )
     ds_val = DataLoader(ds_val,
                         batch_size,
+                        shuffle=True,
                         num_workers=num_worker,
                         # drop_last=True
                         )
