@@ -153,8 +153,8 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, la
             loss_cluster = beta * 1 / centroid_distances
 
             # classification loss
-            # y = nn.functional.one_hot(y, num_classes=num_clusters).float().to(device)
-            loss_cls = 0 # omega * torch.nn.functional.cross_entropy(y, pred)
+            y = nn.functional.one_hot(y, num_classes=num_clusters).float().to(device)
+            loss_cls = omega * torch.nn.functional.cross_entropy(y, pred)
 
             # total loss
             batch_loss = loss_kld + loss_cluster + loss_cls
@@ -175,10 +175,10 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, la
             f'cluster Loss: {clusterloss / n_batch:.4f}',
             flush=True
         )
-        # acc_cluster = accuracy(model, ds, device)
-        # acc_cluster_h.add(acc_cluster)
-        # print(f'acc cluster : {acc_cluster:.4f}  max acc : {acc_cluster_h.best:.4f}')
-        # print(f'lr: {opt.param_groups[0]["lr"]}', flush=True)
+        acc_cluster = accuracy(model, ds, device)
+        acc_cluster_h.add(acc_cluster)
+        print(f'acc cluster : {acc_cluster:.4f}  max acc : {acc_cluster_h.best:.4f}')
+        print(f'lr: {opt.param_groups[0]["lr"]}', flush=True)
         if loss_h.better:
             torch.save(model, f'{save_dir}/DEC_best.pt')
         if is_wandb:
@@ -186,7 +186,7 @@ def train(model, opt, ds, device, epochs, save_dir, alpha=1, beta=1, omega=1, la
                        "loss_kl": kloss / n_batch,
                        "loss_cont": clusterloss / n_batch,
                        "loss_class": closs / n_batch,
-                       # "accuracy": acc_cluster
+                       "accuracy": acc_cluster
                        })
         if epoch % 5 == 0:
             plot(model, save_dir, 'train', epoch)

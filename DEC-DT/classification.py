@@ -34,7 +34,7 @@ if __name__ == '__main__':
     n_sample, n_batch = len(ds_train.dataset), len(ds_train)
     n_batch_val = len(ds_val)
     train_loss_h, train_acc_h, val_loss_h, val_acc_h = History('min'), History('max'), History('min'), History('max')
-    epochs = 1000
+    epochs = 2
     model = classifier(ae.encoder, n_class=7)
     opt = torch.optim.Adamax(model.parameters())
     #opt = SGD(model.parameters(), 0.01, 0.9, nesterov=True)
