@@ -159,10 +159,10 @@ class classifier(nn.Module):
         super().__init__()
         self.encoder = encoder
         self.classifier = nn.Sequential(
-            nn.Dropout1d(),
+            # nn.Dropout1d(),
             nn.Linear(10, 50),
             nn.Linear(50, n_class),
-            nn.Softmax(dim=-1)
+            nn.Softmax(dim=1)
         )
 
     def forward(self, x):
