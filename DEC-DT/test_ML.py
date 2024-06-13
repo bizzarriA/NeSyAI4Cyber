@@ -191,7 +191,7 @@ if __name__ == "__main__":
         target_name = ['real_label', 'OOD']
         remove = [11, 9, 7]
         novelty = [11, 9, 7, 6, 3, 2]
-        df_payload['OOD'] = [0 if l not in remove else 1 for l in df_payload['real_label']]
+        df_payload['OOD'] = [0 if l not in novelty else 1 for l in df_payload['real_label']]
 
         if add_Netflow:
             # if you want add NetFlow information
