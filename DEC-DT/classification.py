@@ -31,7 +31,6 @@ if __name__ == '__main__':
     ])
 
     ds_train, ds_val, ds_test = load_benchmark('mnist', 64, root='../../dataset/data/', transform=transform, target_classes=[0,1,2,3,4,5,6])
-    #load_z(output_dir+'7_40_3_XGBoost_output.csv', batch_size=32)
 
 
     n_sample, n_batch = len(ds_train.dataset), len(ds_train)
@@ -44,11 +43,11 @@ if __name__ == '__main__':
     #opt = SGD(model.parameters(), 0.01, 0.9, nesterov=True)
 
     try:
-        wandb.init(
-            project="benchmark",  # Set the project where this run will be logged
-            name='mnist_classifier',
-        )
-        is_wand = True
+        # wandb.init(
+        #     project="benchmark",  # Set the project where this run will be logged
+        #     name='mnist_classifier',
+        # )
+        is_wand = False
     except Exception:
         print("WANDB not available!", flush=True)
         is_wand = False

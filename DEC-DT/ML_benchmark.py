@@ -45,26 +45,11 @@ def preprocess_data(df, remove):
     return X_train, y_train, X_c, y_c, X_test, y_test
 
 
-def train_decision_tree(X_train, y_train, X_c, y_c, X_test, y_test):
-    # Function to train a Decision Tree classifier and evaluate on test sets
-
-    # Define multi-output DT classifier
-    tree_classifier = DecisionTreeClassifier()
-    tree_classifier.fit(X_train, y_train)
-
-    # Print results
-    print('*' * 50)
-    print('OOD all test set:')
-    evalXG(tree_classifier, X_test, y_test, name=exp_dir + "/DT_zero_days_")
-    print('*' * 50)
-    print('OOD zero days test set:')
-    evalXG(tree_classifier, X_c, y_c, name=exp_dir + "/DT_test_set_")
-
 def grid_search_xgboost(X_train, y_train, X_c, y_c, y_c_real, attack=0):
     # Definisci la griglia dei parametri da cercare
     param_grid = {
-        'n_estimators': range(10, 91, 1),#[2, 3, 4, 5, 6, 7, 8, 9],
-        'max_depth': range(2, 6, 1)#[2, 3, 4, 5, 6, 7, 8]
+        'n_estimators': range(2, 200, 1),#[2, 3, 4, 5, 6, 7, 8, 9],
+        'max_depth': range(2, 100, 1)#[2, 3, 4, 5, 6, 7, 8]
     }
 
     # Inizializza il classificatore XGBoost
@@ -82,6 +67,9 @@ def grid_search_xgboost(X_train, y_train, X_c, y_c, y_c_real, attack=0):
 
     # Utilizza il classificatore con i migliori parametri per fare previsioni
     best_xgb = grid_search.best_estimator_
+    
+        
+    best_xgb.save_model(f"results/mnist/XG_model_{attack}.model")
 
     print('*' * 50)
     print('OOD zero days test set utilizzando i migliori parametri:')

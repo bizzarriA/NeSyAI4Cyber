@@ -48,21 +48,6 @@ def preprocess_data(df, remove, UNSW=None):
     return X_train, y_train, X_c, y_c, X_test, y_test
 
 
-def train_decision_tree(X_train, y_train, X_c, y_c, X_test, y_test):
-    # Function to train a Decision Tree classifier and evaluate on test sets
-
-    # Define multi-output DT classifier
-    tree_classifier = DecisionTreeClassifier()
-    tree_classifier.fit(X_train, y_train)
-
-    # Print results
-    print('*' * 50)
-    print('OOD all cicids2017 test set:')
-    evalXG(tree_classifier, X_test, y_test, name=exp_dir + "/DT_zero_days_")
-    print('*' * 50)
-    print('OOD zero days test set:')
-    evalXG(tree_classifier, X_c, y_c, name=exp_dir + "/DT_test_set_")
-
 
 def grid_search_xgboost(X_train, y_train, X_c, y_c, X_test, y_test):
     # Definisci la griglia dei parametri da cercare
@@ -131,44 +116,6 @@ def train_xgboost(X_train, y_train, X_c, y_c, X_test, y_test):
     print('OOD zero days test set:')
     return evalXG(bst_ood, X_c, y_c, name=exp_dir + "/XG_zero_days_")
 
-
-def calculate_intra_cluster_distances(point, X, labels, cluster_label):
-    # Helper function to calculate distances within a cluster for LoOP
-
-    # find all index of same cluster points
-    cluster_indices = np.where(np.array(labels) == cluster_label)[0]
-
-    # Compute distance between point and other points from same cluster
-    distances = np.linalg.norm(np.array(X)[cluster_indices] - np.array(point), axis=1)
-
-    return distances
-
-
-def calculate_lof(X, labels, k, threshold):
-    ### WORK IN PROGRESS FUNZION!
-    # Function to calculate Local Outlier Factor (LOF) using DBSCAN for clustering
-
-    clustering = DBSCAN(eps=0.5, min_samples=k)
-    labels = clustering.fit_predict(X)
-
-    # neigh = NearestNeighbors(n_neighbors=k)
-    # neigh.fit(X)
-    # distances, _ = neigh.kneighbors(X)
-
-    lof_values = []
-
-    for i, (_, x) in enumerate(X.iterrows()):
-        distances = calculate_intra_cluster_distances(x, X, labels, labels[i])
-        avg_distance = np.mean(distances)
-        lof = 1.0 / (avg_distance ** k)
-        lof_values.append(lof)
-
-    lof_values = np.array(lof_values)
-    lof_values = (lof_values - np.min(lof_values)) / (np.max(lof_values) - np.min(lof_values))
-
-    outliers = X[lof_values > threshold]
-
-    return lof_values, outliers
 
 
 if __name__ == "__main__":
